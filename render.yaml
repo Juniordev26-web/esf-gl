@@ -1,0 +1,65 @@
+# Déploiement ESF-GL sans acheter de domaine.
+# Render fournit des URL HTTPS publiques :
+#   API      : https://esf-gl-api.onrender.com/api
+#   Téléchargement : https://esf-gl-download.onrender.com/
+#
+# Pour un essai gratuit, remplacez les `plan` payants par `free`.
+# Attention : sur le plan gratuit, le service se met en veille et la base
+# gratuite expire ; les preuves stockées sur le disque ne persistent pas.
+
+services:
+  - type: web
+    name: esf-gl-api
+    runtime: docker
+    region: frankfurt
+    plan: 0.5c-512mb
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    disk:
+      name: esf-gl-uploads
+      mountPath: /app/uploads
+      sizeGB: 5
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3000"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: esf-gl-db
+          property: connectionString
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_ACCESS_TTL
+        value: 15m
+      - key: PUBLIC_BASE_URL
+        value: https://esf-gl-api.onrender.com
+      - key: UPLOAD_DIR
+        value: /app/uploads
+      - key: EXPOSE_DEV_OTP
+        value: "false"
+      - key: SKIP_DB_INIT
+        value: "false"
+      - key: RUN_SEED
+        value: "true"
+
+  - type: web
+    name: esf-gl-download
+    runtime: static
+    rootDir: deploy
+    buildCommand: "true"
+    staticPublishPath: .
+    headers:
+      - path: /esf-gl.apk
+        name: Content-Disposition
+        value: attachment; filename="esf-gl.apk"
+
+databases:
+  - name: esf-gl-db
+    plan: 0.5c-1g
+    region: frankfurt
+    postgresMajorVersion: "16"
+    databaseName: esfgl
+    user: esfgl

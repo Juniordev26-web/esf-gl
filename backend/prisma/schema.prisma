@@ -1,0 +1,268 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  TENANT
+  LANDLORD
+  SUPER_ADMIN
+}
+
+enum PaymentMethod {
+  CASH
+  ORANGE_MONEY
+  MOOV_MONEY
+  CARD
+}
+
+enum PaymentStatus {
+  DRAFT
+  SUBMITTED
+  PENDING_VALIDATION
+  CONFIRMED
+  RECEIPT_GENERATED
+  REJECTED
+  DISPUTED
+}
+
+enum IssueStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum IssuePriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model User {
+  id            String   @id @default(uuid())
+  fullName      String
+  phone         String   @unique
+  email         String?  @unique
+  passwordHash  String
+  role          Role
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  properties       Property[]      @relation("LandlordProperties")
+  leases           Lease[]         @relation("TenantLeases")
+  sessions         Session[]
+  notifications    Notification[]
+  issueMessages    IssueMessage[]
+  authoredIssues   Issue[]         @relation("IssueAuthor")
+  auditLogs        AuditLog[]      @relation("ActorAuditLogs")
+  otpCodes         OtpCode[]
+  reviewedPayments Payment[]       @relation("PaymentReviewer")
+}
+
+model Property {
+  id         String   @id @default(uuid())
+  landlordId String
+  name       String
+  address    String
+  city       String   @default("Ouagadougou")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  landlord User    @relation("LandlordProperties", fields: [landlordId], references: [id], onDelete: Cascade)
+  units    Unit[]
+  issues   Issue[]
+
+  @@index([landlordId])
+}
+
+model Unit {
+  id          String   @id @default(uuid())
+  propertyId  String
+  label       String
+  monthlyRent Int
+  createdAt   DateTime @default(now())
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  leases   Lease[]
+
+  @@unique([propertyId, label])
+}
+
+model Lease {
+  id          String    @id @default(uuid())
+  unitId      String
+  tenantId    String
+  monthlyRent Int
+  startDate   DateTime
+  endDate     DateTime?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  unit     Unit      @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  tenant   User      @relation("TenantLeases", fields: [tenantId], references: [id], onDelete: Cascade)
+  payments Payment[]
+  issues   Issue[]
+
+  @@index([tenantId])
+  @@index([unitId])
+}
+
+model Payment {
+  id              String        @id @default(uuid())
+  leaseId         String
+  periodMonth     Int
+  periodYear      Int
+  amount          Int
+  method          PaymentMethod
+  status          PaymentStatus @default(PENDING_VALIDATION)
+  transactionRef  String?
+  note            String?
+  rejectionReason String?
+  submittedAt     DateTime      @default(now())
+  reviewedAt      DateTime?
+  reviewedById    String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  lease      Lease          @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+  reviewedBy User?          @relation("PaymentReviewer", fields: [reviewedById], references: [id])
+  proofs     PaymentProof[]
+  receipt    Receipt?
+
+  @@index([leaseId, periodYear, periodMonth])
+  @@index([status])
+}
+
+model PaymentProof {
+  id         String   @id @default(uuid())
+  paymentId  String
+  storageKey String
+  mimeType   String
+  size       Int
+  sha256     String
+  createdAt  DateTime @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+}
+
+model Receipt {
+  id         String   @id @default(uuid())
+  paymentId  String   @unique
+  number     String   @unique
+  hash       String
+  storageKey String?
+  issuedById String
+  issuedAt   DateTime @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([number])
+}
+
+model Issue {
+  id          String        @id @default(uuid())
+  propertyId  String
+  leaseId     String
+  authorId    String
+  title       String
+  description String
+  category    String
+  photoKey    String?
+  priority    IssuePriority @default(MEDIUM)
+  status      IssueStatus   @default(OPEN)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  property Property       @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  lease    Lease          @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+  author   User           @relation("IssueAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  messages IssueMessage[]
+
+  @@index([propertyId])
+}
+
+model IssueMessage {
+  id        String   @id @default(uuid())
+  issueId   String
+  authorId  String
+  body      String
+  createdAt DateTime @default(now())
+
+  issue  Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  author User  @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+
+model Session {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  ip        String?
+  userAgent String?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model OtpCode {
+  id         String    @id @default(uuid())
+  userId     String
+  purpose    String
+  targetId   String?
+  codeHash   String
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, targetId])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  type      String
+  title     String
+  body      String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  action     String
+  targetType String?
+  targetId   String?
+  metadata   Json?
+  ip         String?
+  prevHash   String?
+  hash       String
+  createdAt  DateTime @default(now())
+
+  actor User? @relation("ActorAuditLogs", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+}
+
+model Counter {
+  key   String @id
+  value Int    @default(0)
+}

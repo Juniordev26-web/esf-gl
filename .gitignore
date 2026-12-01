@@ -1,0 +1,22 @@
+# Secrets et configuration locale
+.env
+.env.*
+!.env.example
+backend/uploads/
+deploy/certbot/
+
+# Dépendances et artefacts de build
+node_modules/
+dist/
+.dart_tool/
+.packages
+.pub-cache/
+build/
+*.tsbuildinfo
+*.log
+
+# Éditeurs / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

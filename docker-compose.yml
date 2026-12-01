@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: loyer_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: loyer
+      POSTGRES_PASSWORD: loyer_dev_password
+      POSTGRES_DB: loyer
+    ports:
+      # 5433 en hôte pour éviter un conflit avec un PostgreSQL local sur 5432
+      - "5433:5432"
+    volumes:
+      - loyer_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U loyer -d loyer"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    container_name: loyer_redis
+    restart: unless-stopped
+    ports:
+      - "6380:6379"
+    volumes:
+      - loyer_redisdata:/data
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  loyer_pgdata:
+  loyer_redisdata:
