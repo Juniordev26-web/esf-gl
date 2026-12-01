@@ -3,24 +3,21 @@
 #   API      : https://esf-gl-api.onrender.com/api
 #   Téléchargement : https://esf-gl-download.onrender.com/
 #
-# Pour un essai gratuit, remplacez les `plan` payants par `free`.
-# Attention : sur le plan gratuit, le service se met en veille et la base
-# gratuite expire ; les preuves stockées sur le disque ne persistent pas.
+# Mode temporaire gratuit : l'API se met en veille après inactivité, la base
+# gratuite expire et les preuves stockées sur le disque ne persistent pas.
+# Repasser aux plans payants après 2 jours pour la production.
 
 services:
   - type: web
     name: esf-gl-api
     runtime: docker
     region: frankfurt
-    plan: 0.5c-512mb
+    plan: free
     rootDir: backend
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /api/health
-    disk:
-      name: esf-gl-uploads
-      mountPath: /app/uploads
-      sizeGB: 5
+    # Pas de disque persistant sur le plan gratuit.
     envVars:
       - key: NODE_ENV
         value: production
@@ -58,7 +55,7 @@ services:
 
 databases:
   - name: esf-gl-db
-    plan: 0.5c-1g
+    plan: free
     region: frankfurt
     postgresMajorVersion: "16"
     databaseName: esfgl
