@@ -93,14 +93,15 @@ docker compose --profile tools up -d certbot-renew
 
 ## 3. Comptes initiaux
 
-| Profil | Identifiant | Mot de passe |
-|---|---|---|
-| Super admin | `admin@gmail.com` | `Admin123!` |
-| Bailleur | `bailleur@gmail.com` | `Bailleur123!` |
+Le seed crée uniquement `admin@gmail.com` et `bailleur@gmail.com`, et seulement
+s'ils n'existent pas. Les mots de passe proviennent de
+`SEED_ADMIN_PASSWORD` / `SEED_LANDLORD_PASSWORD` (obligatoires sur une base
+vierge en production) et ne sont jamais journalisés.
 
-Changez ces mots de passe après la première connexion. Le super admin peut
-ensuite créer d'autres comptes (bailleur, locataire ou admin) depuis
-**Comptes → Ajouter un utilisateur**.
+Changez ces mots de passe après la première connexion depuis **Mon profil →
+Changer le mot de passe**. Le super admin peut ensuite créer d'autres comptes
+(bailleur, locataire ou admin) depuis **Comptes → Ajouter un utilisateur**, et
+activer la double authentification TOTP depuis **Mon profil → Sécurité**.
 
 ## 4. APK à distribuer
 

@@ -84,17 +84,16 @@ autorisez le port 3000 dans le pare-feu Windows.
 
 ## Comptes initiaux
 
-Le bouton de remplissage automatique n’apparaît qu’en mode debug. Les comptes
-créés par `npm run seed` sont :
+Aucun identifiant n'est prérempli dans l'application. Les comptes créés par
+`npm run seed` sont `admin@gmail.com` et `bailleur@gmail.com` ; leurs mots de
+passe sont définis par `SEED_ADMIN_PASSWORD` et `SEED_LANDLORD_PASSWORD` côté
+API et doivent être changés à la première connexion (**Mon profil → Changer le
+mot de passe**).
 
-| Profil | Identifiant | Mot de passe |
-|---|---|---|
-| Super admin | `admin@gmail.com` | `Admin123!` |
-| Bailleur | `bailleur@gmail.com` | `Bailleur123!` |
-
-En mode release, saisissez l’adresse du serveur puis connectez-vous avec ces
-identifiants. Le super admin peut créer d’autres comptes depuis
-**Comptes → Ajouter un utilisateur**.
+Le super admin peut créer d'autres comptes depuis **Comptes → Ajouter un
+utilisateur** et activer la double authentification TOTP depuis **Mon profil →
+Sécurité**. Un mot de passe oublié se réinitialise depuis l'écran de connexion
+(**Mot de passe oublié ?**).
 
 En développement, `EXPOSE_DEV_OTP=true` côté API renvoie le code OTP dans la
 réponse : la boîte de dialogue de validation le préremplit automatiquement.

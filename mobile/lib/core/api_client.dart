@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'config.dart';
@@ -45,6 +46,9 @@ class ApiClient {
   static const _refreshKey = 'esfgl.refreshToken';
   static const _userKey = 'esfgl.user';
 
+  /// Coffre chiffré Android (Keystore) pour les jetons de session.
+  static const _secure = FlutterSecureStorage();
+
   String? _accessToken;
   String? _refreshToken;
   Future<bool>? _refreshing;
@@ -62,8 +66,26 @@ class ApiClient {
     final prefs = await SharedPreferences.getInstance();
     final savedUrl = AppConfig.normalizeApiBaseUrl(prefs.getString(_baseUrlKey));
     if (savedUrl != null) baseUrl = savedUrl;
-    _accessToken = prefs.getString(_accessKey);
-    _refreshToken = prefs.getString(_refreshKey);
+
+    final secureAccess = await _readSecure(_accessKey);
+    final secureRefresh = await _readSecure(_refreshKey);
+    final legacyAccess = prefs.getString(_accessKey);
+    final legacyRefresh = prefs.getString(_refreshKey);
+
+    if (secureAccess != null) {
+      _accessToken = secureAccess;
+      _refreshToken = secureRefresh;
+    } else if (legacyAccess != null) {
+      // Migration depuis l'ancien stockage en clair.
+      _accessToken = legacyAccess;
+      _refreshToken = legacyRefresh;
+      await _persistToken(_accessKey, legacyAccess);
+      if (legacyRefresh != null) {
+        await _persistToken(_refreshKey, legacyRefresh);
+      }
+      await prefs.remove(_accessKey);
+      await prefs.remove(_refreshKey);
+    }
   }
 
   /// Change le serveur et invalide la session courante : les jetons appartiennent
@@ -93,35 +115,148 @@ class ApiClient {
     }
   }
 
+  Future<String?> _readSecure(String key) async {
+    try {
+      return await _secure.read(key: key);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Écrit dans le coffre chiffré ; en cas d'échec (plateforme non prise en
+  /// charge), replie sur les préférences pour ne pas bloquer la connexion.
+  Future<void> _persistToken(String key, String value) async {
+    var secured = false;
+    try {
+      await _secure.write(key: key, value: value);
+      secured = true;
+    } catch (_) {
+      secured = false;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    if (secured) {
+      await prefs.remove(key);
+    } else {
+      await prefs.setString(key, value);
+    }
+  }
+
+  Future<void> _deleteToken(String key) async {
+    try {
+      await _secure.delete(key: key);
+    } catch (_) {
+      // Ignoré : on supprime aussi la copie de repli ci-dessous.
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(key);
+  }
+
   Future<void> _saveSession(AuthResult result) async {
     _accessToken = result.accessToken;
     _refreshToken = result.refreshToken;
+    await _persistToken(_accessKey, result.accessToken);
+    await _persistToken(_refreshKey, result.refreshToken);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_accessKey, result.accessToken);
-    await prefs.setString(_refreshKey, result.refreshToken);
     await prefs.setString(_userKey, jsonEncode(result.user.toJson()));
   }
 
   Future<void> clearSession() async {
     _accessToken = null;
     _refreshToken = null;
+    await _deleteToken(_accessKey);
+    await _deleteToken(_refreshKey);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_accessKey);
-    await prefs.remove(_refreshKey);
     await prefs.remove(_userKey);
   }
 
   // ------------------------------------------------------------------- auth
 
-  Future<AuthResult> login(String identifier, String password) async {
+  Future<LoginOutcome> login(String identifier, String password) async {
     final data = await _request(
       'POST',
       '/auth/login',
       body: {'identifier': identifier.trim(), 'password': password},
     );
+    final outcome = LoginOutcome.fromJson(data as Map<String, dynamic>);
+    if (outcome.session != null) {
+      await _saveSession(outcome.session!);
+    }
+    return outcome;
+  }
+
+  Future<AuthResult> verifyTwoFactor(String challengeToken, String code) async {
+    final data = await _request(
+      'POST',
+      '/auth/2fa/verify',
+      body: {'challengeToken': challengeToken, 'code': code},
+    );
     final result = AuthResult.fromJson(data as Map<String, dynamic>);
     await _saveSession(result);
     return result;
+  }
+
+  Future<AuthResult> changePassword(
+    String currentPassword,
+    String newPassword,
+  ) async {
+    final data = await _request(
+      'POST',
+      '/auth/change-password',
+      body: {
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      },
+    );
+    final result = AuthResult.fromJson(data as Map<String, dynamic>);
+    await _saveSession(result);
+    return result;
+  }
+
+  Future<Map<String, dynamic>> forgotPassword(String identifier) async {
+    final data = await _request(
+      'POST',
+      '/auth/forgot-password',
+      body: {'identifier': identifier.trim()},
+    );
+    return data as Map<String, dynamic>;
+  }
+
+  Future<void> resetPassword({
+    required String identifier,
+    required String code,
+    required String newPassword,
+  }) async {
+    await _request(
+      'POST',
+      '/auth/reset-password',
+      body: {
+        'identifier': identifier.trim(),
+        'code': code,
+        'newPassword': newPassword,
+      },
+    );
+  }
+
+  Future<TwoFactorStatus> twoFactorStatus() async {
+    final data = await _request('GET', '/auth/2fa/status');
+    return TwoFactorStatus.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<TwoFactorSetup> setupTwoFactor() async {
+    final data = await _request('POST', '/auth/2fa/setup');
+    return TwoFactorSetup.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<void> enableTwoFactor(String code) async {
+    await _request('POST', '/auth/2fa/enable', body: {'code': code});
+  }
+
+  Future<void> disableTwoFactor(String password, String code) async {
+    await _request(
+      'POST',
+      '/auth/2fa/disable',
+      body: {'password': password, 'code': code},
+    );
   }
 
   Future<AuthResult> register({

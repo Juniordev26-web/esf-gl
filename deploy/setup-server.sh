@@ -71,4 +71,4 @@ echo
 echo "Terminé."
 echo "Santé API : https://$DOMAIN/api/health"
 echo "Téléchargement APK : https://$DOMAIN/download/"
-echo "Comptes : admin@gmail.com / Admin123! et bailleur@gmail.com / Bailleur123!"
+echo "Comptes : admin@gmail.com et bailleur@gmail.com (mots de passe SEED_*_PASSWORD, à changer)"

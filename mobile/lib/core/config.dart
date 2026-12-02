@@ -17,6 +17,9 @@ class AppConfig {
   /// URL utilisée tant que l'utilisateur n'en a pas choisi une autre.
   static String get defaultApiBaseUrl {
     if (_override.isNotEmpty) return _override;
+    // Build de distribution : l'API Render est utilisée par défaut.
+    // L'utilisateur peut la remplacer depuis l'écran de connexion.
+    if (kReleaseMode) return 'https://esf-gl-api.onrender.com/api';
     if (kIsWeb) return 'http://localhost:3000/api';
     // L'émulateur Android atteint la machine hôte via 10.0.2.2.
     if (defaultTargetPlatform == TargetPlatform.android) {

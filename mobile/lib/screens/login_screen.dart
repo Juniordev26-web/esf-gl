@@ -1,9 +1,10 @@
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
 import '../core/config.dart';
 import '../core/format.dart';
+import '../core/models.dart';
+import '../core/password_policy.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
 import 'register_screen.dart';
@@ -23,21 +24,6 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _loading = false;
   String? _error;
 
-  static const _demoAccounts = [
-    (
-      label: 'Super admin',
-      name: 'Administrateur',
-      identifier: 'admin@gmail.com',
-      password: 'Admin123!',
-    ),
-    (
-      label: 'Bailleur',
-      name: 'Bailleur',
-      identifier: 'bailleur@gmail.com',
-      password: 'Bailleur123!',
-    ),
-  ];
-
   @override
   void dispose() {
     _identifier.dispose();
@@ -54,8 +40,9 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
 
+    LoginOutcome? outcome;
     try {
-      await AppScope.of(context).auth.login(
+      outcome = await AppScope.of(context).auth.login(
         _identifier.text,
         _password.text,
       );
@@ -66,14 +53,33 @@ class _LoginScreenState extends State<LoginScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+
+    if (!mounted) return;
+    if (outcome?.requiresTwoFactor == true) {
+      final verified = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _TwoFactorDialog(
+          challengeToken: outcome!.challengeToken!,
+        ),
+      );
+      if (verified != true && mounted) {
+        setState(
+          () => _error =
+              'Vérification annulée. Reconnectez-vous pour réessayer.',
+        );
+      }
+    }
   }
 
-  void _useDemo(String identifier, String password) {
-    setState(() {
-      _identifier.text = identifier;
-      _password.text = password;
-      _error = null;
-    });
+  Future<void> _openForgotPassword() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _ForgotPasswordDialog(
+        initialIdentifier: _identifier.text.trim(),
+      ),
+    );
+    if (mounted) setState(() => _error = null);
   }
 
   void _openRegister() {
@@ -266,6 +272,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(height: 10),
                             TextButton(
+                              onPressed: _loading ? null : _openForgotPassword,
+                              child: const Text('Mot de passe oublié ?'),
+                            ),
+                            TextButton(
                               onPressed: _loading ? null : _openRegister,
                               child: const Text(
                                 'Pas encore de compte ? Créer un compte',
@@ -276,66 +286,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                   ),
-                  if (kDebugMode) ...[
-                  const SizedBox(height: 16),
-                  Card(
-                    child: ExpansionTile(
-                      shape: const Border(),
-                      collapsedShape: const Border(),
-                      leading: const Icon(
-                        Icons.science_outlined,
-                        color: AppColors.primary,
-                      ),
-                      title: const Text(
-                        'Comptes initiaux (développement)',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      subtitle: const Text(
-                        'Comptes initiaux fournis pour le paramétrage.',
-                        style: TextStyle(fontSize: 12),
-                      ),
-                      children: [
-                        for (final account in _demoAccounts)
-                          ListTile(
-                            dense: true,
-                            title: Text(
-                              '${account.label} — ${account.name}',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            subtitle: Text(
-                              '${account.identifier} · ${account.password}',
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                            trailing: const Icon(
-                              Icons.arrow_forward_ios,
-                              size: 14,
-                            ),
-                            onTap: () => _useDemo(
-                              account.identifier,
-                              account.password,
-                            ),
-                          ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-                          child: Text(
-                            'Code OTP de validation : affiché dans l’application '
-                            'en mode développement.',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: AppColors.muted.withValues(alpha: 0.9),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  ],
                   const SizedBox(height: 18),
                   Text(
                     'Paiement du loyer · ${roleLabel('TENANT')} / '
@@ -464,6 +414,345 @@ class _ServerDialogState extends State<_ServerDialog> {
                 )
               : const Text('Enregistrer'),
         ),
+      ],
+    );
+  }
+}
+
+class _TwoFactorDialog extends StatefulWidget {
+  const _TwoFactorDialog({required this.challengeToken});
+
+  final String challengeToken;
+
+  @override
+  State<_TwoFactorDialog> createState() => _TwoFactorDialogState();
+}
+
+class _TwoFactorDialogState extends State<_TwoFactorDialog> {
+  final _code = TextEditingController();
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _verify() async {
+    final code = _code.text.trim();
+    if (!RegExp(r'^[0-9]{6}$').hasMatch(code)) {
+      setState(() => _error = 'Entrez les 6 chiffres du code.');
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await AppScope.of(context).auth.verifyTwoFactor(
+        widget.challengeToken,
+        code,
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Vérification en deux étapes'),
+      content: SizedBox(
+        width: 380,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Ouvrez votre application d’authentification et saisissez le '
+              'code à 6 chiffres du compte ESF-GL.',
+              style: TextStyle(fontSize: 12.5, color: AppColors.muted),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _code,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 8,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Code à 6 chiffres',
+                counterText: '',
+              ),
+              onSubmitted: (_) => _loading ? null : _verify(),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                style: const TextStyle(fontSize: 12.5, color: AppColors.danger),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _loading ? null : () => Navigator.of(context).pop(false),
+          child: const Text('Annuler'),
+        ),
+        FilledButton(
+          onPressed: _loading ? null : _verify,
+          child: _loading
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Text('Vérifier'),
+        ),
+      ],
+    );
+  }
+}
+
+class _ForgotPasswordDialog extends StatefulWidget {
+  const _ForgotPasswordDialog({required this.initialIdentifier});
+
+  final String initialIdentifier;
+
+  @override
+  State<_ForgotPasswordDialog> createState() => _ForgotPasswordDialogState();
+}
+
+class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
+  late final TextEditingController _identifier;
+  final _code = TextEditingController();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  bool _codeSent = false;
+  bool _loading = false;
+  bool _obscure = true;
+  String? _error;
+  String? _info;
+
+  @override
+  void initState() {
+    super.initState();
+    _identifier = TextEditingController(text: widget.initialIdentifier);
+  }
+
+  @override
+  void dispose() {
+    _identifier.dispose();
+    _code.dispose();
+    _password.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _requestCode() async {
+    final identifier = _identifier.text.trim();
+    if (identifier.isEmpty) {
+      setState(() => _error = 'Saisissez votre téléphone ou email.');
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await AppScope.of(context).api.forgotPassword(identifier);
+      if (!mounted) return;
+      final devCode = data['devCode'] as String?;
+      setState(() {
+        _codeSent = true;
+        _info = data['message'] as String? ??
+            'Si un compte correspond, un code a été envoyé.';
+        if (devCode != null) {
+          _code.text = devCode;
+          _info = 'Mode développement : code prérempli ($devCode).';
+        }
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _reset() async {
+    final code = _code.text.trim();
+    if (!RegExp(r'^[0-9]{6}$').hasMatch(code)) {
+      setState(() => _error = 'Le code doit contenir 6 chiffres.');
+      return;
+    }
+    final passwordError = validatePassword(_password.text);
+    if (passwordError != null) {
+      setState(() => _error = passwordError);
+      return;
+    }
+    if (_password.text != _confirm.text) {
+      setState(() => _error = 'Les deux mots de passe ne correspondent pas.');
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await AppScope.of(context).api.resetPassword(
+        identifier: _identifier.text,
+        code: code,
+        newPassword: _password.text,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      showSuccessSnack(
+        context,
+        'Mot de passe réinitialisé. Connectez-vous avec le nouveau.',
+      );
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Mot de passe oublié'),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: _identifier,
+                enabled: !_codeSent && !_loading,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Téléphone ou email',
+                  prefixIcon: Icon(Icons.person_outline),
+                ),
+              ),
+              if (_info != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _info!,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Si aucun code ne vous parvient, contactez le super '
+                  'administrateur pour une réinitialisation assistée.',
+                  style: TextStyle(fontSize: 11.5, color: AppColors.muted),
+                ),
+              ],
+              if (_codeSent) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _code,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  decoration: const InputDecoration(
+                    labelText: 'Code reçu',
+                    counterText: '',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _password,
+                  obscureText: _obscure,
+                  decoration: InputDecoration(
+                    labelText: 'Nouveau mot de passe',
+                    helperText:
+                        '12 caractères, une majuscule, une minuscule, un chiffre',
+                    suffixIcon: IconButton(
+                      onPressed: () =>
+                          setState(() => _obscure = !_obscure),
+                      icon: Icon(
+                        _obscure
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _confirm,
+                  obscureText: _obscure,
+                  decoration: const InputDecoration(
+                    labelText: 'Confirmer le mot de passe',
+                  ),
+                ),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _error!,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.danger,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _loading ? null : () => Navigator.of(context).pop(),
+          child: const Text('Fermer'),
+        ),
+        if (!_codeSent)
+          FilledButton(
+            onPressed: _loading ? null : _requestCode,
+            child: _loading
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text('Recevoir un code'),
+          )
+        else
+          FilledButton(
+            onPressed: _loading ? null : _reset,
+            child: _loading
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text('Réinitialiser'),
+          ),
       ],
     );
   }

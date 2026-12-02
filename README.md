@@ -78,6 +78,9 @@ Variables principales de `backend/.env` :
 | `UPLOAD_DIR` | Dossier des preuves et reçus PDF |
 | `PUBLIC_BASE_URL` | URL publique utilisée dans les QR de vérification |
 | `EXPOSE_DEV_OTP` | `true` en développement : renvoie l'OTP dans la réponse |
+| `ALLOWED_ORIGINS` | Origines navigateur autorisées, séparées par des virgules (CORS) |
+| `SEED_ADMIN_PASSWORD` | Mot de passe initial du super admin (base vierge) |
+| `SEED_LANDLORD_PASSWORD` | Mot de passe initial du bailleur (base vierge) |
 
 ### 3. Application mobile
 
@@ -93,15 +96,23 @@ détails de compilation.
 
 ## Comptes initiaux
 
-Les comptes de démonstration ont été supprimés. Le seed ne crée que :
+Les comptes de démonstration ont été supprimés. Le seed ne crée que deux
+comptes, et uniquement s'ils n'existent pas encore :
 
-| Profil | Identifiant | Mot de passe |
-|---|---|---|
-| Super admin | `admin@gmail.com` | `Admin123!` |
-| Bailleur | `bailleur@gmail.com` | `Bailleur123!` |
+| Profil | Identifiant |
+|---|---|
+| Super admin | `admin@gmail.com` |
+| Bailleur | `bailleur@gmail.com` |
 
-Le super admin peut créer les autres comptes (bailleur, locataire, admin)
-depuis **Comptes → Ajouter un utilisateur**.
+Les mots de passe sont lus dans `SEED_ADMIN_PASSWORD` et
+`SEED_LANDLORD_PASSWORD`. Sur une base vierge en production, ces variables sont
+obligatoires et ne sont jamais affichées dans les journaux. En développement,
+des valeurs de repli sont utilisées et affichées une seule fois.
+
+À la première connexion, changez le mot de passe depuis **Mon profil →
+Changer le mot de passe**. Le super admin peut activer la double
+authentification (TOTP) depuis **Mon profil → Sécurité**, et réinitialiser un
+mot de passe oublié depuis l'écran de connexion (**Mot de passe oublié ?**).
 
 ## Accès distant et installation par lien
 

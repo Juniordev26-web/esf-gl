@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
+import '../core/password_policy.dart';
 import '../ui/theme.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -150,7 +151,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       onFieldSubmitted: (_) => _submit(),
                       decoration: InputDecoration(
                         labelText: 'Mot de passe',
-                        helperText: '8 caractères minimum',
+                        helperText:
+                            '12 caractères minimum, une majuscule, une minuscule et un chiffre',
                         prefixIcon: const Icon(Icons.lock_outline),
                         suffixIcon: IconButton(
                           onPressed: () =>
@@ -162,12 +164,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ),
                         ),
                       ),
-                      validator: (value) {
-                        if (value == null || value.length < 8) {
-                          return 'Le mot de passe doit contenir au moins 8 caractères.';
-                        }
-                        return null;
-                      },
+                      validator: (value) => validatePassword(value),
                     ),
                     if (_error != null) ...[
                       const SizedBox(height: 14),

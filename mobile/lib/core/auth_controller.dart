@@ -34,8 +34,24 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  Future<void> login(String identifier, String password) async {
-    final result = await api.login(identifier, password);
+  Future<LoginOutcome> login(String identifier, String password) async {
+    final outcome = await api.login(identifier, password);
+    final session = outcome.session;
+    if (session != null) {
+      _user = session.user;
+      notifyListeners();
+    }
+    return outcome;
+  }
+
+  Future<void> verifyTwoFactor(String challengeToken, String code) async {
+    final result = await api.verifyTwoFactor(challengeToken, code);
+    _user = result.user;
+    notifyListeners();
+  }
+
+  Future<void> changePassword(String current, String next) async {
+    final result = await api.changePassword(current, next);
     _user = result.user;
     notifyListeners();
   }

@@ -48,6 +48,9 @@ services:
       PUBLIC_BASE_URL: https://${DOMAIN}
       UPLOAD_DIR: /app/uploads
       EXPOSE_DEV_OTP: "false"
+      ALLOWED_ORIGINS: https://${DOMAIN}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD}
+      SEED_LANDLORD_PASSWORD: ${SEED_LANDLORD_PASSWORD}
     volumes:
       - uploads:/app/uploads
 

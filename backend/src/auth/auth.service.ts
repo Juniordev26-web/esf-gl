@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   UnauthorizedException,
@@ -8,12 +9,17 @@ import { JwtService } from '@nestjs/jwt';
 import { Role, User } from '@prisma/client';
 import { hash as argonHash, verify as argonVerify } from '@node-rs/argon2';
 import { createHash, randomBytes } from 'crypto';
+import { authenticator } from 'otplib';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../common/audit/audit.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { OtpService } from '../common/otp/otp.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 
 const REFRESH_TTL_DAYS = 7;
+const TWO_FACTOR_PURPOSE = '2fa';
+const PASSWORD_RESET_PURPOSE = 'PASSWORD_RESET';
 
 export interface PublicUser {
   id: string;
@@ -22,6 +28,7 @@ export interface PublicUser {
   email: string | null;
   role: Role;
   isActive: boolean;
+  twoFactorEnabled: boolean;
   createdAt: Date;
 }
 
@@ -31,6 +38,23 @@ export interface AuthResult {
   user: PublicUser;
 }
 
+export interface TwoFactorChallenge {
+  twoFactorRequired: true;
+  challengeToken: string;
+}
+
+export type LoginResult = AuthResult | TwoFactorChallenge;
+
+export interface TwoFactorStatus {
+  enabled: boolean;
+  configured: boolean;
+}
+
+export interface TwoFactorSetup {
+  secret: string;
+  otpauthUrl: string;
+}
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -38,6 +62,8 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
     private readonly audit: AuditService,
+    private readonly otp: OtpService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async register(dto: RegisterDto): Promise<AuthResult> {
@@ -78,24 +104,40 @@ export class AuthService {
     return this.issueTokens(user);
   }
 
-  async login(dto: LoginDto): Promise<AuthResult> {
-    const identifier = dto.identifier.trim();
-    const user = await this.prisma.user.findFirst({
-      where: {
-        OR: [
-          { phone: identifier },
-          { email: identifier.toLowerCase() },
-        ],
-      },
-    });
+  async login(dto: LoginDto): Promise<LoginResult> {
+    const user = await this.findByLogin(dto.identifier);
 
     if (!user || !user.isActive) {
-      throw new UnauthorizedException('Téléphone/email ou mot de passe incorrect.');
+      throw new UnauthorizedException(
+        'Téléphone/email ou mot de passe incorrect.',
+      );
     }
 
     const valid = await argonVerify(user.passwordHash, dto.password);
     if (!valid) {
-      throw new UnauthorizedException('Téléphone/email ou mot de passe incorrect.');
+      throw new UnauthorizedException(
+        'Téléphone/email ou mot de passe incorrect.',
+      );
+    }
+
+    if (
+      user.role === Role.SUPER_ADMIN &&
+      user.twoFactorEnabled &&
+      user.twoFactorSecret
+    ) {
+      const challengeToken = await this.jwt.signAsync(
+        { sub: user.id, purpose: TWO_FACTOR_PURPOSE },
+        { expiresIn: '5m' },
+      );
+
+      await this.audit.log({
+        actorId: user.id,
+        action: 'USER_LOGIN_2FA_CHALLENGE',
+        targetType: 'User',
+        targetId: user.id,
+      });
+
+      return { twoFactorRequired: true, challengeToken };
     }
 
     await this.audit.log({
@@ -106,6 +148,293 @@ export class AuthService {
     });
 
     return this.issueTokens(user);
+  }
+
+  /**
+   * Deuxième étape de connexion : le mot de passe a déjà été validé et un
+   * jeton de défi à courte durée de vie a été émis.
+   */
+  async verifyTwoFactor(
+    challengeToken: string,
+    code: string,
+  ): Promise<AuthResult> {
+    const user = await this.resolveChallenge(challengeToken);
+
+    if (!user.twoFactorEnabled || !user.twoFactorSecret) {
+      throw new UnauthorizedException(
+        'La double authentification n’est pas active pour ce compte.',
+      );
+    }
+
+    if (!this.verifyTotp(user.twoFactorSecret, code)) {
+      await this.audit.log({
+        actorId: user.id,
+        action: 'USER_2FA_FAILED',
+        targetType: 'User',
+        targetId: user.id,
+      });
+      throw new UnauthorizedException('Code de vérification invalide.');
+    }
+
+    await this.audit.log({
+      actorId: user.id,
+      action: 'USER_LOGIN_2FA',
+      targetType: 'User',
+      targetId: user.id,
+    });
+
+    return this.issueTokens(user);
+  }
+
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<AuthResult> {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
+
+    const valid = await argonVerify(user.passwordHash, currentPassword);
+    if (!valid) {
+      throw new BadRequestException('Le mot de passe actuel est incorrect.');
+    }
+
+    if (currentPassword === newPassword) {
+      throw new BadRequestException(
+        'Le nouveau mot de passe doit être différent de l’ancien.',
+      );
+    }
+
+    const passwordHash = await argonHash(newPassword);
+
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: userId },
+        data: { passwordHash },
+      }),
+      this.prisma.session.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      }),
+    ]);
+
+    await this.audit.log({
+      actorId: userId,
+      action: 'USER_PASSWORD_CHANGED',
+      targetType: 'User',
+      targetId: userId,
+    });
+
+    const fresh = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
+
+    // Les autres appareils sont déconnectés, celui-ci reçoit une session neuve.
+    return this.issueTokens(fresh);
+  }
+
+  async forgotPassword(identifier: string) {
+    const user = await this.findByLogin(identifier);
+    let devCode: string | undefined;
+
+    if (user && user.isActive) {
+      const code = await this.otp.issue(user.id, PASSWORD_RESET_PURPOSE);
+      await this.notifications.sendOtp(
+        user.phone,
+        code,
+        PASSWORD_RESET_PURPOSE,
+      );
+      await this.notifications.notify(
+        user.id,
+        PASSWORD_RESET_PURPOSE,
+        'Réinitialisation du mot de passe',
+        'Un code de réinitialisation a été demandé pour votre compte.',
+      );
+      await this.audit.log({
+        actorId: user.id,
+        action: 'USER_PASSWORD_RESET_REQUESTED',
+        targetType: 'User',
+        targetId: user.id,
+      });
+
+      if (this.config.get<string>('EXPOSE_DEV_OTP') === 'true') {
+        devCode = code;
+      }
+    }
+
+    return {
+      message:
+        'Si un compte correspond à ces informations, un code de ' +
+        'réinitialisation a été envoyé.',
+      ...(devCode ? { devCode } : {}),
+    };
+  }
+
+  async resetPassword(
+    identifier: string,
+    code: string,
+    newPassword: string,
+  ): Promise<{ success: true }> {
+    const user = await this.findByLogin(identifier);
+
+    if (!user || !user.isActive) {
+      throw new BadRequestException('Code invalide ou expiré.');
+    }
+
+    await this.otp.verify(user.id, PASSWORD_RESET_PURPOSE, code);
+
+    const passwordHash = await argonHash(newPassword);
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: { passwordHash },
+      }),
+      this.prisma.session.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      }),
+    ]);
+
+    await this.audit.log({
+      actorId: user.id,
+      action: 'USER_PASSWORD_RESET_COMPLETED',
+      targetType: 'User',
+      targetId: user.id,
+    });
+
+    return { success: true };
+  }
+
+  async twoFactorStatus(userId: string): Promise<TwoFactorStatus> {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { twoFactorEnabled: true, twoFactorSecret: true },
+    });
+
+    return {
+      enabled: user.twoFactorEnabled,
+      configured: Boolean(user.twoFactorSecret),
+    };
+  }
+
+  async setupTwoFactor(userId: string): Promise<TwoFactorSetup> {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
+
+    if (user.role !== Role.SUPER_ADMIN) {
+      throw new BadRequestException(
+        'La double authentification est réservée aux super administrateurs.',
+      );
+    }
+
+    if (user.twoFactorEnabled) {
+      throw new BadRequestException(
+        'La double authentification est déjà activée.',
+      );
+    }
+
+    const secret = authenticator.generateSecret();
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { twoFactorSecret: secret, twoFactorEnabled: false },
+    });
+
+    await this.audit.log({
+      actorId: userId,
+      action: 'USER_2FA_SETUP_STARTED',
+      targetType: 'User',
+      targetId: userId,
+    });
+
+    return {
+      secret,
+      otpauthUrl: authenticator.keyuri(
+        user.email ?? user.phone,
+        'ESF-GL',
+        secret,
+      ),
+    };
+  }
+
+  async enableTwoFactor(
+    userId: string,
+    code: string,
+  ): Promise<{ enabled: true }> {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
+
+    if (!user.twoFactorSecret) {
+      throw new BadRequestException(
+        'Lancez d’abord la configuration de la double authentification.',
+      );
+    }
+    if (user.twoFactorEnabled) {
+      throw new BadRequestException(
+        'La double authentification est déjà activée.',
+      );
+    }
+
+    if (!this.verifyTotp(user.twoFactorSecret, code)) {
+      throw new BadRequestException(
+        'Code invalide. Vérifiez l’heure de votre téléphone et réessayez.',
+      );
+    }
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { twoFactorEnabled: true },
+    });
+
+    await this.audit.log({
+      actorId: userId,
+      action: 'USER_2FA_ENABLED',
+      targetType: 'User',
+      targetId: userId,
+    });
+
+    return { enabled: true };
+  }
+
+  async disableTwoFactor(
+    userId: string,
+    password: string,
+    code: string,
+  ): Promise<{ enabled: false }> {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
+
+    if (!user.twoFactorEnabled || !user.twoFactorSecret) {
+      throw new BadRequestException(
+        'La double authentification n’est pas activée.',
+      );
+    }
+
+    const valid = await argonVerify(user.passwordHash, password);
+    if (!valid) {
+      throw new BadRequestException('Mot de passe incorrect.');
+    }
+
+    if (!this.verifyTotp(user.twoFactorSecret, code)) {
+      throw new BadRequestException('Code de vérification invalide.');
+    }
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { twoFactorSecret: null, twoFactorEnabled: false },
+    });
+
+    await this.audit.log({
+      actorId: userId,
+      action: 'USER_2FA_DISABLED',
+      targetType: 'User',
+      targetId: userId,
+    });
+
+    return { enabled: false };
   }
 
   async refresh(refreshToken: string): Promise<AuthResult> {
@@ -149,6 +478,50 @@ export class AuthService {
     return this.toPublicUser(user);
   }
 
+  private async findByLogin(identifier: string): Promise<User | null> {
+    const value = identifier.trim();
+    return this.prisma.user.findFirst({
+      where: {
+        OR: [{ phone: value }, { email: value.toLowerCase() }],
+      },
+    });
+  }
+
+  private async resolveChallenge(challengeToken: string): Promise<User> {
+    let payload: { sub?: string; purpose?: string };
+
+    try {
+      payload = await this.jwt.verifyAsync(challengeToken);
+    } catch {
+      throw new UnauthorizedException(
+        'Vérification expirée. Reconnectez-vous.',
+      );
+    }
+
+    if (payload.purpose !== TWO_FACTOR_PURPOSE || !payload.sub) {
+      throw new UnauthorizedException('Jeton de vérification invalide.');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+    });
+
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException('Compte introuvable ou désactivé.');
+    }
+
+    return user;
+  }
+
+  private verifyTotp(secret: string, code: string): boolean {
+    try {
+      authenticator.options = { window: 1 };
+      return authenticator.verify({ token: code, secret });
+    } catch {
+      return false;
+    }
+  }
+
   private async issueTokens(user: User): Promise<AuthResult> {
     const accessToken = await this.jwt.signAsync({
       sub: user.id,
@@ -187,6 +560,7 @@ export class AuthService {
       email: user.email,
       role: user.role,
       isActive: user.isActive,
+      twoFactorEnabled: user.twoFactorEnabled,
       createdAt: user.createdAt,
     };
   }

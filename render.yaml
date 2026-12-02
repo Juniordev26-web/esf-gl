@@ -37,6 +37,15 @@ services:
         value: /app/uploads
       - key: EXPOSE_DEV_OTP
         value: "false"
+      - key: ALLOWED_ORIGINS
+        value: https://esf-gl-download.onrender.com
+      # Mots de passe des comptes créés sur une base vierge. Render génère des
+      # valeurs fortes, visibles dans le tableau de bord. Ils ne sont jamais
+      # écrasés si le compte existe déjà.
+      - key: SEED_ADMIN_PASSWORD
+        generateValue: true
+      - key: SEED_LANDLORD_PASSWORD
+        generateValue: true
       - key: SKIP_DB_INIT
         value: "false"
       - key: RUN_SEED

@@ -3,6 +3,7 @@
 import '../../app_scope.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
+import '../../core/password_policy.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 
@@ -524,13 +525,14 @@ class _CreateManagedUserDialogState extends State<_CreateManagedUserDialog> {
                   obscureText: _obscure,
                   decoration: InputDecoration(
                     labelText: 'Mot de passe initial',
-                    helperText: '8 caractères minimum',
+                    helperText:
+                        '12 caractères, une majuscule, une minuscule, un chiffre',
                     suffixIcon: IconButton(
                       onPressed: () => setState(() => _obscure = !_obscure),
                       icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                     ),
                   ),
-                  validator: (v) => (v == null || v.length < 8) ? '8 caractères minimum.' : null,
+                  validator: (v) => validatePassword(v),
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 10),

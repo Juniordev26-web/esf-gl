@@ -6,6 +6,7 @@ class AppUser {
     required this.role,
     this.email,
     this.isActive = true,
+    this.twoFactorEnabled = false,
   });
 
   final String id;
@@ -14,6 +15,7 @@ class AppUser {
   final String role;
   final String? email;
   final bool isActive;
+  final bool twoFactorEnabled;
 
   bool get isTenant => role == 'TENANT';
   bool get isLandlord => role == 'LANDLORD';
@@ -32,6 +34,7 @@ class AppUser {
     role: (json['role'] ?? 'TENANT') as String,
     email: json['email'] as String?,
     isActive: (json['isActive'] ?? true) as bool,
+    twoFactorEnabled: (json['twoFactorEnabled'] ?? false) as bool,
   );
 
   Map<String, dynamic> toJson() => {
@@ -41,6 +44,7 @@ class AppUser {
     'role': role,
     'email': email,
     'isActive': isActive,
+    'twoFactorEnabled': twoFactorEnabled,
   };
 }
 
@@ -60,6 +64,51 @@ class AuthResult {
     refreshToken: json['refreshToken'] as String,
     user: AppUser.fromJson(json['user'] as Map<String, dynamic>),
   );
+}
+
+/// Résultat d'une connexion : soit une session complète, soit un défi 2FA
+/// à résoudre avec un code à 6 chiffres.
+class LoginOutcome {
+  const LoginOutcome.session(this.session) : challengeToken = null;
+  const LoginOutcome.challenge(this.challengeToken) : session = null;
+
+  final AuthResult? session;
+  final String? challengeToken;
+
+  bool get requiresTwoFactor => challengeToken != null;
+
+  factory LoginOutcome.fromJson(Map<String, dynamic> json) {
+    if (json['twoFactorRequired'] == true) {
+      return LoginOutcome.challenge(json['challengeToken'] as String);
+    }
+    return LoginOutcome.session(AuthResult.fromJson(json));
+  }
+}
+
+class TwoFactorStatus {
+  const TwoFactorStatus({required this.enabled, required this.configured});
+
+  final bool enabled;
+  final bool configured;
+
+  factory TwoFactorStatus.fromJson(Map<String, dynamic> json) =>
+      TwoFactorStatus(
+        enabled: (json['enabled'] ?? false) as bool,
+        configured: (json['configured'] ?? false) as bool,
+      );
+}
+
+class TwoFactorSetup {
+  const TwoFactorSetup({required this.secret, required this.otpauthUrl});
+
+  final String secret;
+  final String otpauthUrl;
+
+  factory TwoFactorSetup.fromJson(Map<String, dynamic> json) =>
+      TwoFactorSetup(
+        secret: (json['secret'] ?? '') as String,
+        otpauthUrl: (json['otpauthUrl'] ?? '') as String,
+      );
 }
 
 class PropertyInfo {

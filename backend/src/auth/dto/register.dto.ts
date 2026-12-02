@@ -1,5 +1,11 @@
 import { Role } from '@prisma/client';
 import {
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MESSAGE,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_PATTERN,
+} from '../../common/validation/password';
+import {
   IsEmail,
   IsIn,
   IsOptional,
@@ -26,8 +32,9 @@ export class RegisterDto {
   email?: string;
 
   @IsString()
-  @MinLength(8, { message: 'Le mot de passe doit contenir au moins 8 caractères.' })
-  @MaxLength(128)
+  @MinLength(PASSWORD_MIN_LENGTH, { message: PASSWORD_MESSAGE })
+  @MaxLength(PASSWORD_MAX_LENGTH)
+  @Matches(PASSWORD_PATTERN, { message: PASSWORD_MESSAGE })
   password: string;
 
   @IsIn([Role.TENANT], {
