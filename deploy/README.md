@@ -17,9 +17,15 @@ publique automatique.
 4. L'APK fourni (`esf-gl.apk`) est déjà compilé avec l'URL de l'API Render.
    Envoyez simplement `https://esf-gl-download.onrender.com/`.
 
-Le fichier `render.yaml` utilise des plans payants minimaux pour garder la base
-et les preuves de paiement persistantes. Pour un essai gratuit, remplacez les
-`plan` par `free` : le service se met en veille et la base gratuite expire.
+Le fichier `render.yaml` utilise actuellement des plans gratuits (veille de
+l'API après inactivité, expiration de la base gratuite, preuves non
+persistantes). Repassez aux plans payants pour la production.
+
+> Sécurité : le blueprint déclare `ALLOWED_ORIGINS`, `SEED_ADMIN_PASSWORD` et
+> `SEED_LANDLORD_PASSWORD`. Sur un service déjà créé, lancez **Manual Sync**
+> (ou **Blueprint → Sync**) pour appliquer ces variables. Les valeurs générées
+> sont visibles dans **Environment** et ne servent qu'à créer les comptes
+> manquants : un mot de passe existant n'est jamais écrasé.
 
 > Si le nom `esf-gl-api` est déjà pris, Render ajoute un suffixe. Dans ce cas,
 > mettez à jour l'URL dans l'application (**Connexion → Adresse du serveur**)
