@@ -20,8 +20,11 @@ async function bootstrap() {
 
   // Origines navigateur autorisées. Les applications mobiles n'envoient pas
   // d'en-tête Origin : elles restent autorisées. En développement, localhost
-  // est accepté pour Flutter Web.
-  const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? '')
+  // est accepté pour Flutter Web. La valeur de repli couvre le site de
+  // téléchargement Render si ALLOWED_ORIGINS n'est pas encore configuré.
+  const allowedOrigins = (
+    process.env.ALLOWED_ORIGINS ?? 'https://esf-gl-download.onrender.com'
+  )
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
