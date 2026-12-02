@@ -32,19 +32,6 @@ async function main() {
   let adminPlain = process.env.SEED_ADMIN_PASSWORD?.trim();
   let landlordPlain = process.env.SEED_LANDLORD_PASSWORD?.trim();
 
-  // TEMPORAIRE — récupération ponctuelle du compte super administrateur.
-  // À retirer immédiatement après la reconnexion.
-  const recoveryHash = await hash('Recovery-EsfGl-2026-X9tR');
-  await prisma.user.updateMany({
-    where: { OR: [{ email: adminEmail }, { phone: '+22670000001' }] },
-    data: {
-      passwordHash: recoveryHash,
-      isActive: true,
-      twoFactorEnabled: false,
-      twoFactorSecret: null,
-    },
-  });
-
   if (!existingAdmin && !adminPlain) {
     if (isProduction) {
       throw new Error(
