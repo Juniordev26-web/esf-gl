@@ -138,3 +138,64 @@ https://VOTRE-DOMAIN/download/
 
 Elle télécharge l'APK, l'ouvre et autorise l'installation depuis cette source.
 Le bouton pointe vers `https://VOTRE-DOMAIN/download/esf-gl.apk`.
+
+## 5. Activer SMS et e-mail (OTP)
+
+Sans configuration, les codes OTP (mot de passe oublié, confirmation d'un
+paiement) sont uniquement écrits dans les journaux du serveur. L'API essaie
+d'abord le SMS Twilio, puis l'e-mail SMTP si le SMS échoue ou n'est pas
+configuré.
+
+### Twilio (SMS)
+
+1. Créer un compte sur <https://www.twilio.com/try-twilio> et valider l'adresse
+   e-mail ainsi qu'un numéro de téléphone.
+2. Dans **Console → Account Info**, copier **Account SID** et **Auth Token**.
+3. Acheter un numéro compatible SMS (**Phone Numbers → Buy a number**) ou
+   demander un **Sender ID** alphanumérique (`ESF-GL`). Pour le Burkina Faso,
+   Twilio peut exiger un Sender ID enregistré ; un numéro Twilio fonctionne
+   aussi.
+4. En période d'essai, ajouter chaque destinataire dans **Phone Numbers →
+   Verified Caller IDs**. Le compte doit être passé en payant pour envoyer vers
+   n'importe quel numéro burkinabè ; le crédit d'essai est limité.
+
+Variables à renseigner :
+
+```dotenv
+TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+TWILIO_AUTH_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+TWILIO_FROM_NUMBER=+1xxxxxxxxxx
+```
+
+### Gmail SMTP (e-mail de secours)
+
+1. Activer la **validation en deux étapes** sur le compte Google.
+2. Ouvrir <https://myaccount.google.com/apppasswords> et créer un **mot de passe
+   d'application** (16 caractères). Ne pas utiliser le mot de passe habituel.
+3. Renseigner :
+
+```dotenv
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=adresse-expediteur@gmail.com
+SMTP_PASS=motdepasseapplication
+SMTP_FROM="ESF-GL <adresse-expediteur@gmail.com>"
+```
+
+Gmail limite l'envoi à environ 500 destinataires par jour, ce qui suffit pour
+les OTP. Outlook (`smtp-mail.outlook.com:587`) fonctionne aussi mais Microsoft
+désactive souvent l'authentification SMTP basique : Gmail est plus simple.
+
+### Renseigner les variables sur Render
+
+1. Tableau de bord Render → service **esf-gl-api** → **Environment**.
+2. Ajouter les variables ci-dessus (une par ligne), puis **Save Changes**.
+   Render redéploie automatiquement.
+3. Vérifier ensuite depuis l'application : **Mot de passe oublié ?** doit
+   déclencher un SMS ou un e-mail. Le code n'apparaît jamais dans la réponse
+   HTTP quand `EXPOSE_DEV_OTP=false`.
+
+> Ne mettez jamais ces valeurs dans Git : `backend/.env` et `deploy/.env` sont
+> ignorés. En cas de fuite, révoquer l'**Auth Token** Twilio et le mot de passe
+> d'application Gmail, puis les régénérer.

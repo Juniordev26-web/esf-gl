@@ -81,6 +81,16 @@ Variables principales de `backend/.env` :
 | `ALLOWED_ORIGINS` | Origines navigateur autorisées, séparées par des virgules (CORS) |
 | `SEED_ADMIN_PASSWORD` | Mot de passe initial du super admin (base vierge) |
 | `SEED_LANDLORD_PASSWORD` | Mot de passe initial du bailleur (base vierge) |
+| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` | Identifiants Twilio pour l'envoi des OTP par SMS |
+| `TWILIO_FROM_NUMBER` | Numéro ou expéditeur alphanumérique Twilio |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | Serveur SMTP de secours (Gmail : `smtp.gmail.com:587`) |
+| `SMTP_USER` / `SMTP_PASS` | Compte SMTP et mot de passe d'application |
+| `SMTP_FROM` | Expéditeur affiché, par exemple `ESF-GL <adresse@gmail.com>` |
+
+Les OTP (réinitialisation du mot de passe, confirmation d'un paiement) partent
+d'abord par SMS via Twilio, puis par e-mail si le SMS échoue ou n'est pas
+configuré. Voir [deploy/README.md](deploy/README.md#5-activer-sms-et-e-mail-otp)
+pour créer les comptes et renseigner les variables.
 
 ### 3. Application mobile
 

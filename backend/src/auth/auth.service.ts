@@ -241,7 +241,11 @@ export class AuthService {
     if (user && user.isActive) {
       const code = await this.otp.issue(user.id, PASSWORD_RESET_PURPOSE);
       await this.notifications.sendOtp(
-        user.phone,
+        {
+          phone: user.phone,
+          email: user.email,
+          fullName: user.fullName,
+        },
         code,
         PASSWORD_RESET_PURPOSE,
       );

@@ -46,6 +46,27 @@ services:
         generateValue: true
       - key: SEED_LANDLORD_PASSWORD
         generateValue: true
+      # Notifications OTP. Renseigner ces valeurs dans le tableau de bord
+      # Render (Environment). Sans elles, les codes ne partent ni en SMS ni
+      # en e-mail et restent dans les journaux du serveur.
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_FROM_NUMBER
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_SECURE
+        value: "false"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false
       - key: SKIP_DB_INIT
         value: "false"
       - key: RUN_SEED

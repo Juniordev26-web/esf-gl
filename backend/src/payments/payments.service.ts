@@ -289,14 +289,22 @@ export class PaymentsService {
     }
 
     const code = await this.otp.issue(user.id, OTP_PURPOSE, payment.id);
-    await this.notifications.sendOtp(user.phone, code, 'Confirmation de paiement');
+    await this.notifications.sendOtp(
+      {
+        phone: user.phone,
+        email: user.email,
+        fullName: user.fullName,
+      },
+      code,
+      OTP_PURPOSE,
+    );
 
     const expose =
       this.config.get<string>('EXPOSE_DEV_OTP') === 'true' &&
       this.config.get<string>('NODE_ENV') !== 'production';
 
     return {
-      message: 'Code de confirmation envoyé par SMS.',
+      message: 'Code de confirmation envoyé par SMS ou par e-mail.',
       expiresInMinutes: 10,
       ...(expose ? { devCode: code } : {}),
     };
