@@ -14,6 +14,12 @@ const OTP_LABELS: Record<string, string> = {
   PAYMENT_CONFIRMATION: 'confirmation de votre paiement',
 };
 
+// Version sans accents pour rester en encodage GSM-7 (1 SMS au lieu de 3).
+const SMS_LABELS: Record<string, string> = {
+  PASSWORD_RESET: 'reinitialisation du mot de passe',
+  PAYMENT_CONFIRMATION: 'confirmation du paiement',
+};
+
 const OTP_TTL_MINUTES = 10;
 
 /**
@@ -82,16 +88,16 @@ export class NotificationsService {
     purpose: string,
   ): Promise<void> {
     const label = OTP_LABELS[purpose] ?? 'vérification de votre identité';
-    const message =
-      `ESF-GL : votre code de ${label} est ${code}. ` +
-      `Il expire dans ${OTP_TTL_MINUTES} minutes. ` +
-      'Ne le communiquez à personne.';
+    const smsLabel = SMS_LABELS[purpose] ?? 'verification';
+    const smsMessage =
+      `ESF-GL : code ${smsLabel} : ${code}. ` +
+      `Valable ${OTP_TTL_MINUTES} min. Ne le partagez avec personne.`;
 
     const delivered: string[] = [];
 
     if (this.twilio && recipient.phone) {
       try {
-        await this.sendSms(recipient.phone, message);
+        await this.sendSms(recipient.phone, smsMessage);
         delivered.push('SMS');
       } catch (error) {
         this.logger.error(
