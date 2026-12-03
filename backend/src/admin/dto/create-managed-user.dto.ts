@@ -27,7 +27,6 @@ export class CreateManagedUserDto {
   phone: string;
 
   @IsEmail({}, { message: 'Adresse email invalide.' })
-  @MaxLength(190, { message: 'Adresse email invalide.' })
   email: string;
 
   @IsString()
