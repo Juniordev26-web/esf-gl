@@ -86,6 +86,7 @@ Variables principales de `backend/.env` :
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | Serveur SMTP de secours (Gmail : `smtp.gmail.com:587`) |
 | `SMTP_USER` / `SMTP_PASS` | Compte SMTP et mot de passe d'application |
 | `SMTP_FROM` | Expéditeur affiché, par exemple `ESF-GL <adresse@gmail.com>` |
+| `LANDLORD_NOTIFICATION_EMAIL` | Adresse qui reçoit les OTP du bailleur (son login reste inchangé) |
 
 Les OTP (réinitialisation du mot de passe, confirmation d'un paiement) partent
 d'abord par SMS via Twilio, puis par e-mail si le SMS échoue ou n'est pas

@@ -245,6 +245,7 @@ export class AuthService {
           phone: user.phone,
           email: user.email,
           fullName: user.fullName,
+          role: user.role,
         },
         code,
         PASSWORD_RESET_PURPOSE,

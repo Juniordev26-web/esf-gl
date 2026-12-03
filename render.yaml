@@ -49,6 +49,8 @@ services:
       # Notifications OTP. Renseigner ces valeurs dans le tableau de bord
       # Render (Environment). Sans elles, les codes ne partent ni en SMS ni
       # en e-mail et restent dans les journaux du serveur.
+      - key: LANDLORD_NOTIFICATION_EMAIL
+        sync: false
       - key: TWILIO_ACCOUNT_SID
         sync: false
       - key: TWILIO_AUTH_TOKEN

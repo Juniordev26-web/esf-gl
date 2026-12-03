@@ -294,6 +294,7 @@ export class PaymentsService {
         phone: user.phone,
         email: user.email,
         fullName: user.fullName,
+        role: user.role,
       },
       code,
       OTP_PURPOSE,

@@ -7,6 +7,7 @@ export interface OtpRecipient {
   phone?: string | null;
   email?: string | null;
   fullName?: string | null;
+  role?: string | null;
 }
 
 const OTP_LABELS: Record<string, string> = {
@@ -87,6 +88,14 @@ export class NotificationsService {
     code: string,
     purpose: string,
   ): Promise<void> {
+    // Le bailleur peut recevoir ses OTP sur une adresse dédiée sans que son
+    // identifiant de connexion change.
+    const notificationEmail =
+      recipient.role === 'LANDLORD'
+        ? this.config.get<string>('LANDLORD_NOTIFICATION_EMAIL')?.trim() ||
+          recipient.email
+        : recipient.email;
+
     const label = OTP_LABELS[purpose] ?? 'vérification de votre identité';
     const smsLabel = SMS_LABELS[purpose] ?? 'verification';
     const smsMessage =
@@ -106,9 +115,9 @@ export class NotificationsService {
       }
     }
 
-    if (delivered.length === 0 && this.smtp && recipient.email) {
+    if (delivered.length === 0 && this.smtp && notificationEmail) {
       try {
-        await this.sendEmail(recipient, label, code);
+        await this.sendEmail(recipient, notificationEmail, label, code);
         delivered.push('e-mail');
       } catch (error) {
         this.logger.error(
@@ -178,6 +187,7 @@ export class NotificationsService {
 
   private async sendEmail(
     recipient: OtpRecipient,
+    to: string,
     label: string,
     code: string,
   ): Promise<void> {
@@ -203,7 +213,7 @@ export class NotificationsService {
 
     await this.smtp!.sendMail({
       from: this.smtpFrom,
-      to: recipient.email!,
+      to,
       subject,
       text,
       html,

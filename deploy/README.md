@@ -183,6 +183,13 @@ SMTP_PASS=motdepasseapplication
 SMTP_FROM="ESF-GL <adresse-expediteur@gmail.com>"
 ```
 
+Pour que le bailleur reçoive ses OTP sur une adresse précise sans changer son
+identifiant de connexion, ajouter :
+
+```dotenv
+LANDLORD_NOTIFICATION_EMAIL=adresse-reception@gmail.com
+```
+
 Gmail limite l'envoi à environ 500 destinataires par jour, ce qui suffit pour
 les OTP. Outlook (`smtp-mail.outlook.com:587`) fonctionne aussi mais Microsoft
 désactive souvent l'authentification SMTP basique : Gmail est plus simple.
