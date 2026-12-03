@@ -262,9 +262,9 @@ class ApiClient {
   Future<AuthResult> register({
     required String fullName,
     required String phone,
+    required String email,
     required String password,
     required String role,
-    String? email,
   }) async {
     final data = await _request(
       'POST',
@@ -272,9 +272,9 @@ class ApiClient {
       body: {
         'fullName': fullName.trim(),
         'phone': phone.trim(),
+        'email': email.trim(),
         'password': password,
         'role': role,
-        if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
       },
     );
     final result = AuthResult.fromJson(data as Map<String, dynamic>);

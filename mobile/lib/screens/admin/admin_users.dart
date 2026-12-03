@@ -456,7 +456,7 @@ class _CreateManagedUserDialogState extends State<_CreateManagedUserDialog> {
         'phone': _phone.text.trim(),
         'password': _password.text,
         'role': _role,
-        if (_email.text.trim().isNotEmpty) 'email': _email.text.trim(),
+        'email': _email.text.trim(),
       });
       if (mounted) Navigator.of(context).pop(true);
     } catch (error) {
@@ -512,10 +512,10 @@ class _CreateManagedUserDialogState extends State<_CreateManagedUserDialog> {
                 TextFormField(
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(labelText: 'Email (facultatif)'),
+                  decoration: const InputDecoration(labelText: 'Email'),
                   validator: (v) {
                     final e = v?.trim() ?? '';
-                    if (e.isEmpty) return null;
+                    if (e.isEmpty) return 'Email requis.';
                     return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e) ? null : 'Email invalide.';
                   },
                 ),

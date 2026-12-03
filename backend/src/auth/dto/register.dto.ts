@@ -8,7 +8,6 @@ import {
 import {
   IsEmail,
   IsIn,
-  IsOptional,
   IsString,
   Matches,
   MaxLength,
@@ -27,9 +26,9 @@ export class RegisterDto {
   })
   phone: string;
 
-  @IsOptional()
-  @IsEmail()
-  email?: string;
+  @IsEmail({}, { message: 'Adresse email invalide.' })
+  @MaxLength(190)
+  email: string;
 
   @IsString()
   @MinLength(PASSWORD_MIN_LENGTH, { message: PASSWORD_MESSAGE })

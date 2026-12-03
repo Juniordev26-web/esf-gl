@@ -1,7 +1,6 @@
 import {
   IsEmail,
   IsIn,
-  IsOptional,
   IsString,
   Matches,
   MaxLength,
@@ -27,9 +26,9 @@ export class CreateManagedUserDto {
   })
   phone: string;
 
-  @IsOptional()
-  @IsEmail()
-  email?: string;
+  @IsEmail({}, { message: 'Adresse email invalide.' })
+  @MaxLength(190)
+  email: string;
 
   @IsString()
   @MinLength(PASSWORD_MIN_LENGTH)

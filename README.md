@@ -115,6 +115,10 @@ comptes, et uniquement s'ils n'existent pas encore :
 | Super admin | `admin@gmail.com` |
 | Bailleur | `bailleur@gmail.com` |
 
+L'adresse email est obligatoire à l'inscription et lors de la création d'un
+compte par le super administrateur : elle sert de secours pour recevoir les
+codes de réinitialisation et de confirmation.
+
 Les mots de passe sont lus dans `SEED_ADMIN_PASSWORD` et
 `SEED_LANDLORD_PASSWORD`. Sur une base vierge en production, ces variables sont
 obligatoires et ne sont jamais affichées dans les journaux. En développement,

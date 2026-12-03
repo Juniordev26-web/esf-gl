@@ -130,12 +130,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(
-                        labelText: 'Email (facultatif)',
+                        labelText: 'Email',
                         prefixIcon: Icon(Icons.mail_outline),
                       ),
                       validator: (value) {
                         final email = value?.trim() ?? '';
-                        if (email.isEmpty) return null;
+                        if (email.isEmpty) {
+                          return 'Indiquez votre adresse email.';
+                        }
                         if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
                             .hasMatch(email)) {
                           return 'Adresse email invalide.';

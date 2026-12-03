@@ -59,16 +59,16 @@ class AuthController extends ChangeNotifier {
   Future<void> register({
     required String fullName,
     required String phone,
+    required String email,
     required String password,
     required String role,
-    String? email,
   }) async {
     final result = await api.register(
       fullName: fullName,
       phone: phone,
+      email: email,
       password: password,
       role: role,
-      email: email,
     );
     _user = result.user;
     notifyListeners();

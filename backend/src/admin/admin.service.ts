@@ -90,10 +90,10 @@ export class AdminService {
   }
 
   async createManagedUser(admin: AuthUser, dto: CreateManagedUserDto) {
-    const email = dto.email?.trim().toLowerCase() || null;
+    const email = dto.email.trim().toLowerCase();
     const existing = await this.prisma.user.findFirst({
       where: {
-        OR: [{ phone: dto.phone.trim() }, ...(email ? [{ email }] : [])],
+        OR: [{ phone: dto.phone.trim() }, { email }],
       },
     });
     if (existing) {
