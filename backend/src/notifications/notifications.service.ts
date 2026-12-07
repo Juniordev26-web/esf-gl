@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createTransport, Transporter } from 'nodemailer';
 import { PrismaService } from '../prisma/prisma.service';
@@ -31,7 +31,7 @@ const OTP_TTL_MINUTES = 10;
  * journalisé en production.
  */
 @Injectable()
-export class NotificationsService {
+export class NotificationsService implements OnModuleInit {
   private readonly logger = new Logger(NotificationsService.name);
   private readonly smtp: Transporter | null;
   private readonly smtpFrom: string;
@@ -59,6 +59,9 @@ export class NotificationsService {
             port,
             secure,
             auth: { user, pass },
+            connectionTimeout: 15_000,
+            greetingTimeout: 15_000,
+            socketTimeout: 20_000,
           })
         : null;
     this.smtpFrom =
@@ -79,6 +82,18 @@ export class NotificationsService {
             : 'absente'
         }`,
     );
+  }
+
+  async onModuleInit(): Promise<void> {
+    if (!this.smtp) return;
+    try {
+      await this.smtp.verify();
+      this.logger.log('SMTP : connexion vérifiée, les identifiants sont valides.');
+    } catch (error) {
+      this.logger.error(
+        `SMTP : vérification échouée — ${this.describe(error)}`,
+      );
+    }
   }
 
   async notify(
