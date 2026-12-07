@@ -603,23 +603,26 @@ export class PaymentsService {
       y += 20;
     }
 
-    const qrY = Math.max(y + 12, 430);
-    doc.image(qrBuffer, 36, qrY, { width: 70 });
+    // A5 = 595pt de haut, marge bas 36 => limite 559. On place le bloc QR
+    // assez haut et on désactive les sauts de page automatiques.
+    const qrY = Math.max(y + 12, 360);
+    doc.image(qrBuffer, 36, qrY, { width: 68 });
     doc
       .fontSize(7)
       .font('Helvetica-Bold')
       .fillColor('#333333')
-      .text('Vérification du reçu', 118, qrY + 4);
+      .text('Vérification du reçu', 114, qrY + 2, { lineBreak: false });
     doc
-      .fontSize(7)
+      .fontSize(6.5)
       .font('Helvetica')
       .fillColor('#444444')
-      .text(verifyUrl, 118, qrY + 18, { width: 250 });
+      .text(verifyUrl, 114, qrY + 14, { width: 260, lineBreak: false });
     doc
       .fontSize(6)
       .fillColor('#777777')
-      .text(`Empreinte : ${receipt.hash.slice(0, 32)}…`, 118, qrY + 38, {
-        width: 250,
+      .text(`Empreinte : ${receipt.hash.slice(0, 32)}…`, 114, qrY + 30, {
+        width: 260,
+        lineBreak: false,
       });
 
     doc
@@ -628,8 +631,8 @@ export class PaymentsService {
       .text(
         'Document généré par ESF-GL. Toute modification invalide son empreinte.',
         36,
-        555,
-        { width: 348, align: 'center' },
+        520,
+        { width: 348, align: 'center', lineBreak: false },
       );
 
     doc.end();
