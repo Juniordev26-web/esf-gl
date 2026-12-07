@@ -9,6 +9,7 @@ import { AuthUser } from '../common/types/auth-user';
 import { CreatePropertyDto } from './dto/create-property.dto';
 import { UpdatePropertyDto } from './dto/update-property.dto';
 import { CreateUnitDto } from './dto/create-unit.dto';
+import { UpdateUnitDto } from './dto/update-unit.dto';
 
 const tenantSelect = {
   select: { id: true, fullName: true, phone: true },
@@ -144,5 +145,40 @@ export class PropertiesService {
     });
 
     return unit;
+  }
+
+  async updateUnit(
+    user: AuthUser,
+    propertyId: string,
+    unitId: string,
+    dto: UpdateUnitDto,
+  ) {
+    await this.findOne(user, propertyId);
+
+    const unit = await this.prisma.unit.findFirst({
+      where: { id: unitId, propertyId },
+    });
+
+    if (!unit) {
+      throw new NotFoundException('Logement introuvable dans cette cour.');
+    }
+
+    const updated = await this.prisma.unit.update({
+      where: { id: unitId },
+      data: {
+        label: dto.label?.trim(),
+        monthlyRent: dto.monthlyRent,
+      },
+    });
+
+    await this.audit.log({
+      actorId: user.id,
+      action: 'UNIT_UPDATED',
+      targetType: 'Unit',
+      targetId: unitId,
+      metadata: dto as Record<string, unknown>,
+    });
+
+    return updated;
   }
 }

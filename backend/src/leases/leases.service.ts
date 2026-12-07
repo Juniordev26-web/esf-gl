@@ -10,6 +10,7 @@ import { AuditService } from '../common/audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuthUser } from '../common/types/auth-user';
 import { CreateLeaseDto } from './dto/create-lease.dto';
+import { UpdateLeaseRentDto } from './dto/update-lease-rent.dto';
 
 const leaseInclude = {
   unit: { include: { property: true } },
@@ -149,6 +150,44 @@ export class LeasesService {
       'LEASE_ENDED',
       'Fin de bail enregistrée',
       `Le bail du logement ${lease.unit.label} est désormais clôturé.`,
+    );
+
+    return updated;
+  }
+
+  async updateRent(user: AuthUser, id: string, dto: UpdateLeaseRentDto) {
+    const lease = await this.findOne(user, id);
+
+    if (!lease.isActive) {
+      throw new BadRequestException('Ce bail est déjà terminé.');
+    }
+
+    const previousRent = lease.monthlyRent;
+
+    if (previousRent === dto.monthlyRent) {
+      return lease;
+    }
+
+    const updated = await this.prisma.lease.update({
+      where: { id },
+      data: { monthlyRent: dto.monthlyRent },
+      include: leaseInclude,
+    });
+
+    await this.audit.log({
+      actorId: user.id,
+      action: 'LEASE_RENT_UPDATED',
+      targetType: 'Lease',
+      targetId: id,
+      metadata: { previousRent, monthlyRent: dto.monthlyRent },
+    });
+
+    await this.notifications.notify(
+      lease.tenantId,
+      'LEASE_RENT_UPDATED',
+      'Loyer mis à jour',
+      `Le loyer du logement ${lease.unit.label} passe à ` +
+        `${dto.monthlyRent} FCFA par mois.`,
     );
 
     return updated;

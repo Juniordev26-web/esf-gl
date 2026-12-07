@@ -10,6 +10,7 @@ import { Role } from '@prisma/client';
 import { LeasesService } from './leases.service';
 import { CreateLeaseDto } from './dto/create-lease.dto';
 import { EndLeaseDto } from './dto/end-lease.dto';
+import { UpdateLeaseRentDto } from './dto/update-lease-rent.dto';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { AuthUser } from '../common/types/auth-user';
@@ -38,6 +39,16 @@ export class LeasesController {
   @Get(':id')
   findOne(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.leases.findOne(user, id);
+  }
+
+  @Patch(':id/rent')
+  @Roles(Role.LANDLORD, Role.SUPER_ADMIN)
+  updateRent(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: UpdateLeaseRentDto,
+  ) {
+    return this.leases.updateRent(user, id, dto);
   }
 
   @Patch(':id/end')

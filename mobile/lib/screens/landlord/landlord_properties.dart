@@ -58,6 +58,42 @@ class _LandlordPropertiesScreenState extends State<LandlordPropertiesScreen> {
     }
   }
 
+  Future<void> _editProperty(PropertyInfo property) async {
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => CreatePropertyDialog(property: property),
+    );
+    if (saved == true && mounted) {
+      showSuccessSnack(context, 'Cour modifiée.');
+      _reload();
+    }
+  }
+
+  Future<void> _editUnit(PropertyInfo property, UnitInfo unit) async {
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => EditUnitDialog(property: property, unit: unit),
+    );
+    if (saved == true && mounted) {
+      showSuccessSnack(context, 'Logement modifié.');
+      _reload();
+    }
+  }
+
+  Future<void> _editRent(UnitInfo unit) async {
+    final lease = unit.activeLease;
+    if (lease == null) return;
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => EditLeaseRentDialog(unit: unit, lease: lease),
+    );
+    if (saved == true && mounted) {
+      showSuccessSnack(context, 'Loyer du bail mis à jour.');
+      _reload();
+    }
+  }
+
   Future<void> _assignLease(PropertyInfo property, UnitInfo unit) async {
     final created = await showDialog<bool>(
       context: context,
@@ -180,6 +216,9 @@ class _LandlordPropertiesScreenState extends State<LandlordPropertiesScreen> {
                   onAddUnit: () => _addUnit(property),
                   onAssign: (unit) => _assignLease(property, unit),
                   onEndLease: _endLease,
+                  onEditProperty: () => _editProperty(property),
+                  onEditUnit: (unit) => _editUnit(property, unit),
+                  onEditRent: _editRent,
                   onDelete: () => _deleteProperty(property),
                 );
               },
@@ -197,6 +236,9 @@ class _PropertyCard extends StatelessWidget {
     required this.onAddUnit,
     required this.onAssign,
     required this.onEndLease,
+    required this.onEditProperty,
+    required this.onEditUnit,
+    required this.onEditRent,
     required this.onDelete,
   });
 
@@ -204,6 +246,9 @@ class _PropertyCard extends StatelessWidget {
   final VoidCallback onAddUnit;
   final ValueChanged<UnitInfo> onAssign;
   final ValueChanged<UnitInfo> onEndLease;
+  final VoidCallback onEditProperty;
+  final ValueChanged<UnitInfo> onEditUnit;
+  final ValueChanged<UnitInfo> onEditRent;
   final VoidCallback onDelete;
 
   @override
@@ -259,9 +304,14 @@ class _PropertyCard extends StatelessWidget {
                   tooltip: 'Options',
                   onSelected: (value) {
                     if (value == 'unit') onAddUnit();
+                    if (value == 'edit') onEditProperty();
                     if (value == 'delete') onDelete();
                   },
                   itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: 'edit',
+                      child: Text('Modifier la cour'),
+                    ),
                     PopupMenuItem(
                       value: 'unit',
                       child: Text('Ajouter un logement'),
@@ -305,6 +355,8 @@ class _PropertyCard extends StatelessWidget {
                   unit: unit,
                   onAssign: () => onAssign(unit),
                   onEndLease: () => onEndLease(unit),
+                  onEdit: () => onEditUnit(unit),
+                  onEditRent: () => onEditRent(unit),
                 ),
                 const SizedBox(height: 8),
               ],
@@ -326,11 +378,15 @@ class _UnitTile extends StatelessWidget {
     required this.unit,
     required this.onAssign,
     required this.onEndLease,
+    required this.onEdit,
+    required this.onEditRent,
   });
 
   final UnitInfo unit;
   final VoidCallback onAssign;
   final VoidCallback onEndLease;
+  final VoidCallback onEdit;
+  final VoidCallback onEditRent;
 
   @override
   Widget build(BuildContext context) {
@@ -361,7 +417,7 @@ class _UnitTile extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      money(unit.monthlyRent),
+                      money(lease?.monthlyRent ?? unit.monthlyRent),
                       style: const TextStyle(
                         fontSize: 11.5,
                         color: AppColors.muted,
@@ -391,6 +447,8 @@ class _UnitTile extends StatelessWidget {
             onSelected: (value) {
               if (value == 'assign') onAssign();
               if (value == 'end') onEndLease();
+              if (value == 'edit') onEdit();
+              if (value == 'rent') onEditRent();
             },
             itemBuilder: (_) => [
               if (lease == null)
@@ -403,6 +461,15 @@ class _UnitTile extends StatelessWidget {
                   value: 'end',
                   child: Text('Clôturer le bail'),
                 ),
+              const PopupMenuItem(
+                value: 'edit',
+                child: Text('Modifier le logement'),
+              ),
+              if (lease != null)
+                const PopupMenuItem(
+                  value: 'rent',
+                  child: Text('Modifier le loyer du bail'),
+                ),
             ],
           ),
         ],
@@ -412,7 +479,9 @@ class _UnitTile extends StatelessWidget {
 }
 
 class CreatePropertyDialog extends StatefulWidget {
-  const CreatePropertyDialog({super.key});
+  const CreatePropertyDialog({super.key, this.property});
+
+  final PropertyInfo? property;
 
   @override
   State<CreatePropertyDialog> createState() => _CreatePropertyDialogState();
@@ -420,11 +489,22 @@ class CreatePropertyDialog extends StatefulWidget {
 
 class _CreatePropertyDialogState extends State<CreatePropertyDialog> {
   final _formKey = GlobalKey<FormState>();
-  final _name = TextEditingController();
-  final _address = TextEditingController();
-  final _city = TextEditingController(text: 'Ouagadougou');
+  late final TextEditingController _name;
+  late final TextEditingController _address;
+  late final TextEditingController _city;
   bool _loading = false;
   String? _error;
+
+  bool get _isEdit => widget.property != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final property = widget.property;
+    _name = TextEditingController(text: property?.name ?? '');
+    _address = TextEditingController(text: property?.address ?? '');
+    _city = TextEditingController(text: property?.city ?? 'Ouagadougou');
+  }
 
   @override
   void dispose() {
@@ -441,14 +521,18 @@ class _CreatePropertyDialogState extends State<CreatePropertyDialog> {
       _error = null;
     });
     try {
-      await AppScope.of(context).api.post(
-        '/properties',
-        body: {
-          'name': _name.text.trim(),
-          'address': _address.text.trim(),
-          'city': _city.text.trim(),
-        },
-      );
+      final body = {
+        'name': _name.text.trim(),
+        'address': _address.text.trim(),
+        'city': _city.text.trim(),
+      };
+      if (_isEdit) {
+        await AppScope.of(
+          context,
+        ).api.patch('/properties/${widget.property!.id}', body: body);
+      } else {
+        await AppScope.of(context).api.post('/properties', body: body);
+      }
       if (mounted) Navigator.of(context).pop(true);
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
@@ -460,7 +544,7 @@ class _CreatePropertyDialogState extends State<CreatePropertyDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Nouvelle cour'),
+      title: Text(_isEdit ? 'Modifier la cour' : 'Nouvelle cour'),
       content: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -527,7 +611,7 @@ class _CreatePropertyDialogState extends State<CreatePropertyDialog> {
                     color: Colors.white,
                   ),
                 )
-              : const Text('Créer'),
+              : Text(_isEdit ? 'Enregistrer' : 'Créer'),
         ),
       ],
     );
@@ -640,6 +724,257 @@ class _CreateUnitDialogState extends State<CreateUnitDialog> {
                   ),
                 )
               : const Text('Ajouter'),
+        ),
+      ],
+    );
+  }
+}
+
+class EditUnitDialog extends StatefulWidget {
+  const EditUnitDialog({
+    super.key,
+    required this.property,
+    required this.unit,
+  });
+
+  final PropertyInfo property;
+  final UnitInfo unit;
+
+  @override
+  State<EditUnitDialog> createState() => _EditUnitDialogState();
+}
+
+class _EditUnitDialogState extends State<EditUnitDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _label;
+  late final TextEditingController _rent;
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _label = TextEditingController(text: widget.unit.label);
+    _rent = TextEditingController(text: widget.unit.monthlyRent.toString());
+  }
+
+  @override
+  void dispose() {
+    _label.dispose();
+    _rent.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await AppScope.of(context).api.patch(
+        '/properties/${widget.property.id}/units/${widget.unit.id}',
+        body: {
+          'label': _label.text.trim(),
+          'monthlyRent': int.parse(_rent.text.trim()),
+        },
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final occupied = widget.unit.activeLease != null;
+
+    return AlertDialog(
+      title: Text('Logement — ${widget.unit.label}'),
+      content: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: _label,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Libellé'),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Libellé requis.'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _rent,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: occupied
+                      ? 'Loyer de référence'
+                      : 'Loyer mensuel',
+                  suffixText: 'FCFA',
+                ),
+                validator: (value) {
+                  final rent = int.tryParse(value?.trim() ?? '');
+                  if (rent == null || rent <= 0) return 'Montant invalide.';
+                  return null;
+                },
+              ),
+              if (occupied) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'Le bail en cours garde son loyer. Pour changer le montant '
+                  'payé par le locataire actuel, utilisez « Modifier le loyer '
+                  'du bail ».',
+                  style: TextStyle(fontSize: 11.5, color: AppColors.muted),
+                ),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _error!,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.danger,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Annuler'),
+        ),
+        FilledButton(
+          onPressed: _loading ? null : _submit,
+          child: _loading
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Text('Enregistrer'),
+        ),
+      ],
+    );
+  }
+}
+
+class EditLeaseRentDialog extends StatefulWidget {
+  const EditLeaseRentDialog({
+    super.key,
+    required this.unit,
+    required this.lease,
+  });
+
+  final UnitInfo unit;
+  final Lease lease;
+
+  @override
+  State<EditLeaseRentDialog> createState() => _EditLeaseRentDialogState();
+}
+
+class _EditLeaseRentDialogState extends State<EditLeaseRentDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _rent;
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _rent = TextEditingController(text: widget.lease.monthlyRent.toString());
+  }
+
+  @override
+  void dispose() {
+    _rent.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await AppScope.of(context).api.patch(
+        '/leases/${widget.lease.id}/rent',
+        body: {'monthlyRent': int.parse(_rent.text.trim())},
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Loyer — ${widget.unit.label}'),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Le nouveau montant s’appliquera aux prochains paiements de ce '
+              'bail.',
+              style: TextStyle(fontSize: 12, color: AppColors.muted),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _rent,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Loyer mensuel du bail',
+                suffixText: 'FCFA',
+              ),
+              validator: (value) {
+                final rent = int.tryParse(value?.trim() ?? '');
+                if (rent == null || rent <= 0) return 'Montant invalide.';
+                return null;
+              },
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                style: const TextStyle(fontSize: 12, color: AppColors.danger),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Annuler'),
+        ),
+        FilledButton(
+          onPressed: _loading ? null : _submit,
+          child: _loading
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Text('Enregistrer'),
         ),
       ],
     );

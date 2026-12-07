@@ -7,7 +7,7 @@ Application mobile de déclaration et de validation des paiements de loyer, avec
 Trois profils strictement séparés :
 
 - **Locataire** : déclare son paiement (espèces, Orange Money, Moov Money, carte) avec une preuve, suit son historique, télécharge son reçu et signale les problèmes de sa cour.
-- **Bailleur** : valide les paiements reçus (code OTP), génère les reçus, consulte l'historique de ses biens et répond aux signalements.
+- **Bailleur** : gère ses cours et logements (création, modification, loyers), valide les paiements reçus (code OTP), génère les reçus, consulte l'historique de ses biens et répond aux signalements.
 - **Super admin** : accès global pour le support technique, avec audit de chaque intervention.
 
 Au MVP, l'argent ne transite pas par l'application : le bailleur confirme la réception et le système émet le reçu. L'intégration mobile money arrive en phase 2.

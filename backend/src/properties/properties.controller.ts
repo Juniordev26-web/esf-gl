@@ -12,6 +12,7 @@ import { PropertiesService } from './properties.service';
 import { CreatePropertyDto } from './dto/create-property.dto';
 import { UpdatePropertyDto } from './dto/update-property.dto';
 import { CreateUnitDto } from './dto/create-unit.dto';
+import { UpdateUnitDto } from './dto/update-unit.dto';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { AuthUser } from '../common/types/auth-user';
@@ -57,5 +58,15 @@ export class PropertiesController {
     @Body() dto: CreateUnitDto,
   ) {
     return this.properties.addUnit(user, id, dto);
+  }
+
+  @Patch(':id/units/:unitId')
+  updateUnit(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Param('unitId') unitId: string,
+    @Body() dto: UpdateUnitDto,
+  ) {
+    return this.properties.updateUnit(user, id, unitId, dto);
   }
 }
