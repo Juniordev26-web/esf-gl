@@ -143,7 +143,7 @@ class ProfileScreen extends StatelessWidget {
               title: 'Application',
               child: Column(
                 children: [
-                  const InfoRow(label: 'Version', value: '1.1.4 (MVP)'),
+                  const InfoRow(label: 'Version', value: '1.1.5 (MVP)'),
                   InfoRow(
                     label: 'Serveur',
                     value: AppScope.of(context).api.baseUrl,

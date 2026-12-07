@@ -625,6 +625,8 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                 keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(
                   labelText: 'Téléphone ou email',
+                  helperText:
+                      'Utilisez l’email saisi à l’inscription ou votre téléphone.',
                   prefixIcon: Icon(Icons.person_outline),
                 ),
               ),
@@ -639,8 +641,35 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'Si aucun code ne vous parvient, contactez le super '
-                  'administrateur pour une réinitialisation assistée.',
+                  'Le code est envoyé à l’adresse email du compte (et par SMS '
+                  'si votre numéro est configuré). Pensez à vérifier les '
+                  'courriers indésirables.',
+                  style: TextStyle(fontSize: 11.5, color: AppColors.muted),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 4,
+                  children: [
+                    TextButton(
+                      onPressed: _loading ? null : _requestCode,
+                      child: const Text('Renvoyer le code'),
+                    ),
+                    TextButton(
+                      onPressed: _loading
+                          ? null
+                          : () => setState(() {
+                                _codeSent = false;
+                                _code.clear();
+                                _info = null;
+                                _error = null;
+                              }),
+                      child: const Text('Changer d’identifiant'),
+                    ),
+                  ],
+                ),
+                const Text(
+                  'Si le code ne vous parvient toujours pas, contactez le '
+                  'super administrateur pour une réinitialisation assistée.',
                   style: TextStyle(fontSize: 11.5, color: AppColors.muted),
                 ),
               ],

@@ -485,9 +485,36 @@ export class AuthService {
 
   private async findByLogin(identifier: string): Promise<User | null> {
     const value = identifier.trim();
+    const email = value.toLowerCase();
+
+    // Le téléphone peut être saisi avec ou sans indicatif (+226), avec des
+    // espaces ou des tirets. On teste les variantes courantes pour que la
+    // connexion et la réinitialisation fonctionnent dans tous les cas.
+    const phoneCandidates = new Set<string>();
+    if (/^[+0-9][0-9\s.-]*$/.test(value)) {
+      const digits = value.replace(/\D/g, '');
+      if (digits.length >= 8) {
+        phoneCandidates.add(value);
+        phoneCandidates.add(digits);
+        phoneCandidates.add(`+${digits}`);
+        if (digits.length === 8) {
+          phoneCandidates.add(`226${digits}`);
+          phoneCandidates.add(`+226${digits}`);
+        }
+        if (digits.length === 11 && digits.startsWith('226')) {
+          const local = digits.slice(3);
+          phoneCandidates.add(local);
+          phoneCandidates.add(`+${local}`);
+        }
+      }
+    }
+
     return this.prisma.user.findFirst({
       where: {
-        OR: [{ phone: value }, { email: value.toLowerCase() }],
+        OR: [
+          { email },
+          ...[...phoneCandidates].map((phone) => ({ phone })),
+        ],
       },
     });
   }
