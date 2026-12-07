@@ -392,7 +392,7 @@ class ApiClient {
       rethrow;
     } catch (_) {
       throw ApiException(
-        'Envoi impossible ($baseUrl). Vérifiez le réseau et l’adresse du serveur.',
+        'Envoi impossible. Vérifiez le réseau et réessayez.',
       );
     }
 
@@ -423,8 +423,7 @@ class ApiClient {
       }
     } catch (_) {
       throw ApiException(
-        'Téléchargement impossible ($baseUrl). '
-        'Vérifiez le réseau et l’adresse du serveur.',
+        'Téléchargement impossible. Vérifiez le réseau et réessayez.',
       );
     }
 
@@ -466,8 +465,8 @@ class ApiClient {
       throw ApiException('Le serveur met trop de temps à répondre.');
     } catch (_) {
       throw ApiException(
-        'Connexion au serveur impossible ($baseUrl).\n'
-        'Vérifiez le réseau et l’adresse du serveur.',
+        'Connexion au serveur impossible.\n'
+        'Vérifiez votre connexion internet et réessayez.',
       );
     }
 

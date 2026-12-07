@@ -138,18 +138,23 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          SectionCard(
-            title: 'Application',
-            child: Column(
-              children: [
-                const InfoRow(label: 'Version', value: '1.1.0 (MVP)'),
-                InfoRow(label: 'Serveur', value: AppScope.of(context).api.baseUrl),
-                const InfoRow(label: 'Devise', value: 'FCFA (XOF)'),
-                const InfoRow(label: 'Pays', value: 'Burkina Faso'),
-              ],
+          if (user.isSuperAdmin) ...[
+            SectionCard(
+              title: 'Application',
+              child: Column(
+                children: [
+                  const InfoRow(label: 'Version', value: '1.1.4 (MVP)'),
+                  InfoRow(
+                    label: 'Serveur',
+                    value: AppScope.of(context).api.baseUrl,
+                  ),
+                  const InfoRow(label: 'Devise', value: 'FCFA (XOF)'),
+                  const InfoRow(label: 'Pays', value: 'Burkina Faso'),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 20),
+            const SizedBox(height: 20),
+          ],
           const Text(
             '${AppConfig.appName} — ${AppConfig.appTagline}',
             textAlign: TextAlign.center,

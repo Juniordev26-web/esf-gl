@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
 import '../core/config.dart';
-import '../core/format.dart';
 import '../core/models.dart';
 import '../core/password_policy.dart';
 import '../ui/theme.dart';
@@ -111,7 +110,14 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Center(child: AppLogo(size: 72)),
+                  // Un appui long sur le logo ouvre la configuration du serveur
+                  // (réservé au support). L'adresse n'est plus affichée.
+                  Center(
+                    child: GestureDetector(
+                      onLongPress: _loading ? null : _openServerSettings,
+                      child: const AppLogo(size: 72),
+                    ),
+                  ),
                   const SizedBox(height: 18),
                   const Text(
                     AppConfig.appName,
@@ -130,28 +136,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     style: TextStyle(fontSize: 13, color: AppColors.muted),
                   ),
                   const SizedBox(height: 22),
-                  Card(
-                    child: ListTile(
-                      leading: const Icon(
-                        Icons.dns_outlined,
-                        color: AppColors.primary,
-                      ),
-                      title: const Text(
-                        'Adresse du serveur',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      subtitle: Text(
-                        AppScope.of(context).api.baseUrl,
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      trailing: const Icon(Icons.edit_outlined, size: 18),
-                      onTap: _loading ? null : _openServerSettings,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(20),
@@ -285,13 +269,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 18),
-                  Text(
-                    'Paiement du loyer · ${roleLabel('TENANT')} / '
-                    '${roleLabel('LANDLORD')}\nBurkina Faso — montants en FCFA',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 11, color: AppColors.muted),
                   ),
                 ],
               ),
