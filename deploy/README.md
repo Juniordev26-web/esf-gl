@@ -143,8 +143,14 @@ Le bouton pointe vers `https://VOTRE-DOMAIN/download/esf-gl.apk`.
 
 Sans configuration, les codes OTP (mot de passe oublié, confirmation d'un
 paiement) sont uniquement écrits dans les journaux du serveur. L'API essaie
-d'abord le SMS Twilio, puis l'e-mail SMTP si le SMS échoue ou n'est pas
-configuré.
+d'abord le SMS Twilio, puis l'e-mail via l'API HTTPS Brevo ou, à défaut, via
+SMTP.
+
+> **Important — Render gratuit** : depuis septembre 2025, les services Render
+> gratuits bloquent les connexions sortantes vers les ports SMTP `25`, `465`
+> et `587` (erreur `Connection timeout`). Sur le plan gratuit, utilisez donc
+> l'**API HTTPS Brevo** ci-dessous. Le SMTP fonctionnera de nouveau après le
+> passage à un plan payant.
 
 ### Twilio (SMS)
 
@@ -167,7 +173,24 @@ TWILIO_AUTH_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 TWILIO_FROM_NUMBER=+1xxxxxxxxxx
 ```
 
-### Gmail SMTP (e-mail de secours)
+### Brevo (API HTTPS — recommandé sur Render gratuit)
+
+1. Créer un compte sur <https://www.brevo.com> (gratuit, 300 e-mails/jour).
+2. **Senders, Domains & Dedicated IPs → Senders** : ajouter et vérifier
+   l'adresse expéditrice (un code arrive par e-mail).
+3. **SMTP & API → API Keys** : créer une clé, la copier (commence par
+   `xkeysib-`).
+4. Renseigner :
+
+```dotenv
+BREVO_API_KEY=xkeysib-xxxxxxxxxxxxxxxx
+MAIL_FROM="ESF-GL <adresse-expediteur-verifiee@gmail.com>"
+```
+
+L'application utilise Brevo en priorité (port 443, jamais bloqué), puis SMTP
+si Brevo n'est pas configuré ou échoue.
+
+### Gmail SMTP (plan payant ou serveur VPS)
 
 1. Activer la **validation en deux étapes** sur le compte Google.
 2. Ouvrir <https://myaccount.google.com/apppasswords> et créer un **mot de passe
@@ -201,9 +224,11 @@ désactive souvent l'authentification SMTP basique : Gmail est plus simple.
    Render redéploie automatiquement.
 3. Vérifier que les canaux sont bien pris en compte en ouvrant
    `https://esf-gl-api.onrender.com/api/health` : le bloc `notifications` doit
-   indiquer `"sms": true` et/ou `"email": true`, ainsi que
-   `"landlordEmail": true` si l'adresse dédiée du bailleur est définie. Ces
-   valeurs sont de simples booléens, aucun secret n'est exposé.
+   indiquer `"sms": true`, `"emailApi": true` (Brevo) et/ou `"email": true`
+   (SMTP), ainsi que `"landlordEmail": true` si l'adresse dédiée du bailleur
+   est définie. Ces valeurs sont de simples booléens, aucun secret n'est
+   exposé. Les journaux du service affichent aussi `Brevo : clé API vérifiée`
+   ou l'erreur exacte au démarrage.
 4. Vérifier ensuite depuis l'application : **Mot de passe oublié ?** doit
    déclencher un SMS ou un e-mail. Le code n'apparaît jamais dans la réponse
    HTTP quand `EXPOSE_DEV_OTP=false`.

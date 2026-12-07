@@ -69,6 +69,14 @@ services:
         sync: false
       - key: SMTP_FROM
         sync: false
+      # Plan gratuit : Render bloque les ports SMTP 25/465/587. L'API HTTPS
+      # Brevo (port 443) permet donc d'envoyer les OTP. 300 e-mails/jour
+      # gratuits. Renseigner aussi MAIL_FROM avec l'adresse expéditrice
+      # vérifiée dans Brevo.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
       - key: SKIP_DB_INIT
         value: "false"
       - key: RUN_SEED

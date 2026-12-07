@@ -28,6 +28,7 @@ export class HealthController {
       notifications: {
         sms: this.hasAll('TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM_NUMBER'),
         email: this.hasAll('SMTP_HOST', 'SMTP_USER', 'SMTP_PASS'),
+        emailApi: this.hasAll('BREVO_API_KEY'),
         landlordEmail: this.hasAll('LANDLORD_NOTIFICATION_EMAIL'),
       },
       timestamp: new Date().toISOString(),

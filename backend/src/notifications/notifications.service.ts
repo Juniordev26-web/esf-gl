@@ -35,6 +35,8 @@ export class NotificationsService implements OnModuleInit {
   private readonly logger = new Logger(NotificationsService.name);
   private readonly smtp: Transporter | null;
   private readonly smtpFrom: string;
+  private readonly brevoKey: string | null;
+  private readonly sender: { name: string; email: string };
   private readonly twilio: {
     sid: string;
     token: string;
@@ -65,7 +67,15 @@ export class NotificationsService implements OnModuleInit {
           })
         : null;
     this.smtpFrom =
-      this.config.get<string>('SMTP_FROM')?.trim() || user || 'no-reply@esf-gl.bf';
+      this.config.get<string>('MAIL_FROM')?.trim() ||
+      this.config.get<string>('SMTP_FROM')?.trim() ||
+      user ||
+      'no-reply@esf-gl.bf';
+    this.sender = this.parseSender(this.smtpFrom);
+
+    // Render bloque les ports SMTP sur le plan gratuit : l'API HTTPS Brevo
+    // (port 443) sert alors de canal e-mail principal.
+    this.brevoKey = this.config.get<string>('BREVO_API_KEY')?.trim() || null;
 
     const sid = this.config.get<string>('TWILIO_ACCOUNT_SID')?.trim();
     const token = this.config.get<string>('TWILIO_AUTH_TOKEN')?.trim();
@@ -75,7 +85,8 @@ export class NotificationsService implements OnModuleInit {
 
     this.logger.log(
       `Canaux OTP — SMS : ${this.twilio ? 'configuré' : 'absent'}, ` +
-        `e-mail : ${this.smtp ? 'configuré' : 'absent'}, ` +
+        `e-mail API : ${this.brevoKey ? 'configuré' : 'absent'}, ` +
+        `e-mail SMTP : ${this.smtp ? 'configuré' : 'absent'}, ` +
         `adresse bailleur dédiée : ${
           this.config.get<string>('LANDLORD_NOTIFICATION_EMAIL')?.trim()
             ? 'définie'
@@ -85,14 +96,35 @@ export class NotificationsService implements OnModuleInit {
   }
 
   async onModuleInit(): Promise<void> {
-    if (!this.smtp) return;
-    try {
-      await this.smtp.verify();
-      this.logger.log('SMTP : connexion vérifiée, les identifiants sont valides.');
-    } catch (error) {
-      this.logger.error(
-        `SMTP : vérification échouée — ${this.describe(error)}`,
-      );
+    if (this.brevoKey) {
+      try {
+        const response = await fetch('https://api.brevo.com/v3/account', {
+          headers: { 'api-key': this.brevoKey, accept: 'application/json' },
+          signal: AbortSignal.timeout(15_000),
+        });
+        if (!response.ok) {
+          const detail = await response.text();
+          throw new Error(`Brevo ${response.status} ${detail.slice(0, 200)}`);
+        }
+        this.logger.log('Brevo : clé API vérifiée, le canal e-mail est prêt.');
+      } catch (error) {
+        this.logger.error(
+          `Brevo : vérification échouée — ${this.describe(error)}`,
+        );
+      }
+    }
+
+    if (this.smtp) {
+      try {
+        await this.smtp.verify();
+        this.logger.log(
+          'SMTP : connexion vérifiée, les identifiants sont valides.',
+        );
+      } catch (error) {
+        this.logger.error(
+          `SMTP : vérification échouée — ${this.describe(error)}`,
+        );
+      }
     }
   }
 
@@ -140,14 +172,38 @@ export class NotificationsService implements OnModuleInit {
       }
     }
 
-    if (delivered.length === 0 && this.smtp && notificationEmail) {
-      try {
-        await this.sendEmail(recipient, notificationEmail, label, code);
-        delivered.push('e-mail');
-      } catch (error) {
-        this.logger.error(
-          `[OTP ${purpose}] échec de l'envoi e-mail : ${this.describe(error)}`,
-        );
+    if (delivered.length === 0 && notificationEmail) {
+      const channels: Array<{
+        name: string;
+        send: () => Promise<void>;
+      }> = [];
+
+      if (this.brevoKey) {
+        channels.push({
+          name: 'e-mail API',
+          send: () =>
+            this.sendEmailViaApi(recipient, notificationEmail, label, code),
+        });
+      }
+      if (this.smtp) {
+        channels.push({
+          name: 'e-mail SMTP',
+          send: () =>
+            this.sendEmail(recipient, notificationEmail, label, code),
+        });
+      }
+
+      for (const channel of channels) {
+        try {
+          await channel.send();
+          delivered.push(channel.name);
+          break;
+        } catch (error) {
+          this.logger.error(
+            `[OTP ${purpose}] échec de l'envoi ${channel.name} : ` +
+              this.describe(error),
+          );
+        }
       }
     }
 
@@ -159,13 +215,13 @@ export class NotificationsService implements OnModuleInit {
       return;
     }
 
-    const configured = Boolean(this.twilio || this.smtp);
+    const configured = Boolean(this.twilio || this.smtp || this.brevoKey);
     const isProduction = this.config.get<string>('NODE_ENV') === 'production';
 
     if (!configured) {
       if (isProduction) {
         this.logger.error(
-          `[OTP ${purpose}] aucun canal configuré (Twilio/SMTP) : ` +
+          `[OTP ${purpose}] aucun canal configuré (Twilio/SMTP/Brevo) : ` +
             'le destinataire ne peut pas recevoir son code.',
         );
       } else {
@@ -216,6 +272,64 @@ export class NotificationsService implements OnModuleInit {
     label: string,
     code: string,
   ): Promise<void> {
+    const { subject, text, html } = this.buildEmail(recipient, label, code);
+
+    await this.smtp!.sendMail({
+      from: this.smtpFrom,
+      to,
+      subject,
+      text,
+      html,
+    });
+  }
+
+  /**
+   * Envoi par l'API HTTPS Brevo (port 443). Indispensable sur le plan gratuit
+   * de Render, qui bloque les ports SMTP sortants.
+   */
+  private async sendEmailViaApi(
+    recipient: OtpRecipient,
+    to: string,
+    label: string,
+    code: string,
+  ): Promise<void> {
+    const { subject, text, html } = this.buildEmail(recipient, label, code);
+
+    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': this.brevoKey!,
+        'Content-Type': 'application/json',
+        accept: 'application/json',
+      },
+      body: JSON.stringify({
+        sender: this.sender,
+        to: [
+          {
+            email: to,
+            ...(recipient.fullName
+              ? { name: recipient.fullName.trim() }
+              : {}),
+          },
+        ],
+        subject,
+        htmlContent: html,
+        textContent: text,
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(`Brevo ${response.status} ${detail.slice(0, 300)}`);
+    }
+  }
+
+  private buildEmail(
+    recipient: OtpRecipient,
+    label: string,
+    code: string,
+  ): { subject: string; text: string; html: string } {
     const name = recipient.fullName?.trim() || 'bonjour';
     const greeting = recipient.fullName ? `Bonjour ${name},` : 'Bonjour,';
     const subject = `ESF-GL — Code de ${label}`;
@@ -236,13 +350,15 @@ export class NotificationsService implements OnModuleInit {
       "<p>Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.</p>" +
       '<p>— ESF-GL</p>';
 
-    await this.smtp!.sendMail({
-      from: this.smtpFrom,
-      to,
-      subject,
-      text,
-      html,
-    });
+    return { subject, text, html };
+  }
+
+  private parseSender(raw: string): { name: string; email: string } {
+    const match = raw.match(/^\s*(.*?)\s*<([^>]+)>\s*$/);
+    if (match) {
+      return { name: match[1] || 'ESF-GL', email: match[2].trim() };
+    }
+    return { name: 'ESF-GL', email: raw.trim() };
   }
 
   private normalizePhone(phone: string): string {

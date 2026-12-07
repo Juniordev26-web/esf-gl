@@ -86,12 +86,16 @@ Variables principales de `backend/.env` :
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | Serveur SMTP de secours (Gmail : `smtp.gmail.com:587`) |
 | `SMTP_USER` / `SMTP_PASS` | Compte SMTP et mot de passe d'application |
 | `SMTP_FROM` | Expéditeur affiché, par exemple `ESF-GL <adresse@gmail.com>` |
+| `BREVO_API_KEY` | Clé API Brevo : envoi d'e-mail par HTTPS (obligatoire sur Render gratuit) |
+| `MAIL_FROM` | Expéditeur vérifié dans Brevo, par exemple `ESF-GL <adresse@gmail.com>` |
 | `LANDLORD_NOTIFICATION_EMAIL` | Adresse qui reçoit les OTP du bailleur (son login reste inchangé) |
 
 Les OTP (réinitialisation du mot de passe, confirmation d'un paiement) partent
-d'abord par SMS via Twilio, puis par e-mail si le SMS échoue ou n'est pas
-configuré. Voir [deploy/README.md](deploy/README.md#5-activer-sms-et-e-mail-otp)
-pour créer les comptes et renseigner les variables.
+d'abord par SMS via Twilio, puis par e-mail (API HTTPS Brevo, ou SMTP en
+secours). Les services Render gratuits bloquant les ports SMTP, Brevo est le
+canal recommandé tant que l'application reste sur le plan gratuit. Voir
+[deploy/README.md](deploy/README.md#5-activer-sms-et-e-mail-otp) pour créer les
+comptes et renseigner les variables.
 
 ### 3. Application mobile
 
