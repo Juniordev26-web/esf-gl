@@ -69,6 +69,16 @@ export class NotificationsService {
     const from = this.config.get<string>('TWILIO_FROM_NUMBER')?.trim();
 
     this.twilio = sid && token && from ? { sid, token, from } : null;
+
+    this.logger.log(
+      `Canaux OTP — SMS : ${this.twilio ? 'configuré' : 'absent'}, ` +
+        `e-mail : ${this.smtp ? 'configuré' : 'absent'}, ` +
+        `adresse bailleur dédiée : ${
+          this.config.get<string>('LANDLORD_NOTIFICATION_EMAIL')?.trim()
+            ? 'définie'
+            : 'absente'
+        }`,
+    );
   }
 
   async notify(
@@ -129,7 +139,7 @@ export class NotificationsService {
     if (delivered.length > 0) {
       this.logger.log(
         `[OTP ${purpose}] envoyé par ${delivered.join(' + ')} à ` +
-          this.maskRecipient(recipient),
+          this.maskTarget(recipient.phone, notificationEmail),
       );
       return;
     }
@@ -229,12 +239,16 @@ export class NotificationsService {
   }
 
   private maskRecipient(recipient: OtpRecipient): string {
-    if (recipient.phone) {
-      const digits = recipient.phone.replace(/[^\d+]/g, '');
+    return this.maskTarget(recipient.phone, recipient.email);
+  }
+
+  private maskTarget(phone?: string | null, email?: string | null): string {
+    if (phone) {
+      const digits = phone.replace(/[^\d+]/g, '');
       return `${digits.slice(0, 4)}****${digits.slice(-2)}`;
     }
-    if (recipient.email) {
-      const [local, domain] = recipient.email.split('@');
+    if (email) {
+      const [local, domain] = email.split('@');
       const visible = local.slice(0, 2);
       return domain ? `${visible}***@${domain}` : `${visible}***`;
     }
