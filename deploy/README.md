@@ -199,7 +199,12 @@ désactive souvent l'authentification SMTP basique : Gmail est plus simple.
 1. Tableau de bord Render → service **esf-gl-api** → **Environment**.
 2. Ajouter les variables ci-dessus (une par ligne), puis **Save Changes**.
    Render redéploie automatiquement.
-3. Vérifier ensuite depuis l'application : **Mot de passe oublié ?** doit
+3. Vérifier que les canaux sont bien pris en compte en ouvrant
+   `https://esf-gl-api.onrender.com/api/health` : le bloc `notifications` doit
+   indiquer `"sms": true` et/ou `"email": true`, ainsi que
+   `"landlordEmail": true` si l'adresse dédiée du bailleur est définie. Ces
+   valeurs sont de simples booléens, aucun secret n'est exposé.
+4. Vérifier ensuite depuis l'application : **Mot de passe oublié ?** doit
    déclencher un SMS ou un e-mail. Le code n'apparaît jamais dans la réponse
    HTTP quand `EXPOSE_DEV_OTP=false`.
 
