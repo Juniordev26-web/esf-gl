@@ -118,6 +118,7 @@ class PropertyInfo {
     this.address = '',
     this.city = '',
     this.units = const [],
+    this.landlord,
   });
 
   final String id;
@@ -125,6 +126,7 @@ class PropertyInfo {
   final String address;
   final String city;
   final List<UnitInfo> units;
+  final AppUser? landlord;
 
   int get totalUnits => units.length;
   int get occupiedUnits => units.where((u) => u.activeLease != null).length;
@@ -139,6 +141,9 @@ class PropertyInfo {
       address: (json['address'] ?? '') as String,
       city: (json['city'] ?? '') as String,
       units: units,
+      landlord: json['landlord'] is Map<String, dynamic>
+          ? AppUser.fromJson(json['landlord'] as Map<String, dynamic>)
+          : null,
     );
   }
 }
@@ -200,6 +205,7 @@ class Lease {
   String get propertyName => unit?.property?.name ?? '—';
   String get unitLabel => unit?.label ?? '—';
   String get city => unit?.property?.city ?? '';
+  AppUser? get landlord => unit?.property?.landlord;
 
   factory Lease.fromJson(Map<String, dynamic> json) => Lease(
     id: json['id'] as String,

@@ -13,7 +13,17 @@ import { CreateLeaseDto } from './dto/create-lease.dto';
 import { UpdateLeaseRentDto } from './dto/update-lease-rent.dto';
 
 const leaseInclude = {
-  unit: { include: { property: true } },
+  unit: {
+    include: {
+      property: {
+        include: {
+          landlord: {
+            select: { id: true, fullName: true, phone: true },
+          },
+        },
+      },
+    },
+  },
   tenant: { select: { id: true, fullName: true, phone: true, email: true } },
 } as const;
 

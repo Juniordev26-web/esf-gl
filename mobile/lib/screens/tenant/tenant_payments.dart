@@ -627,7 +627,71 @@ class _DeclarePaymentSheetState extends State<DeclarePaymentSheet> {
                 ],
               ),
               const SizedBox(height: 12),
-              if (_method != 'CASH') ...[
+              if (_method == 'ORANGE_MONEY' || _method == 'MOOV_MONEY') ...[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.07),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.18),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Numéro pour le dépôt',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        widget.lease.landlord?.phone ?? 'Numéro du bailleur indisponible',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.ink,
+                          letterSpacing: 0.3,
+                        ),
+                      ),
+                      if (widget.lease.landlord?.fullName.isNotEmpty == true) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          widget.lease.landlord!.fullName,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 6),
+                      Text(
+                        _method == 'ORANGE_MONEY'
+                            ? 'Faites le dépôt Orange Money sur ce numéro, puis saisissez la référence du SMS de confirmation.'
+                            : 'Faites le dépôt Moov Money sur ce numéro, puis saisissez la référence du SMS de confirmation.',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _reference,
+                  decoration: const InputDecoration(
+                    labelText: 'Référence de transaction',
+                    hintText: 'Ex. OM-123456789',
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ] else if (_method != 'CASH') ...[
                 TextFormField(
                   controller: _reference,
                   decoration: const InputDecoration(
