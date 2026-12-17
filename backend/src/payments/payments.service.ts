@@ -452,17 +452,12 @@ export class PaymentsService {
       );
     }
 
-    let buffer: Buffer;
-
-    if (
-      payment.receipt.storageKey &&
-      (await this.storage.exists(payment.receipt.storageKey))
-    ) {
-      buffer = await this.storage.read(payment.receipt.storageKey);
-    } else {
-      buffer = await this.renderReceiptPdf(payment);
-      const key = `receipts/${payment.receipt.number}.pdf`;
-      await this.storage.write(key, buffer);
+    // On régénère à chaque téléchargement pour appliquer les dernières mises
+    // à jour de mise en page (tampon/signature, etc.).
+    const buffer = await this.renderReceiptPdf(payment);
+    const key = `receipts/${payment.receipt.number}.pdf`;
+    await this.storage.write(key, buffer);
+    if (payment.receipt.storageKey !== key) {
       await this.prisma.receipt.update({
         where: { id: payment.receipt.id },
         data: { storageKey: key },
@@ -605,25 +600,96 @@ export class PaymentsService {
 
     // A5 = 595pt de haut, marge bas 36 => limite 559. On place le bloc QR
     // assez haut et on désactive les sauts de page automatiques.
-    const qrY = Math.max(y + 12, 360);
-    doc.image(qrBuffer, 36, qrY, { width: 68 });
+    const qrY = Math.max(y + 10, 332);
+    doc.image(qrBuffer, 36, qrY, { width: 64 });
     doc
       .fontSize(7)
       .font('Helvetica-Bold')
       .fillColor('#333333')
-      .text('Vérification du reçu', 114, qrY + 2, { lineBreak: false });
+      .text('Vérification du reçu', 108, qrY + 2, { lineBreak: false });
     doc
       .fontSize(6.5)
       .font('Helvetica')
       .fillColor('#444444')
-      .text(verifyUrl, 114, qrY + 14, { width: 260, lineBreak: false });
+      .text(verifyUrl, 108, qrY + 14, { width: 266, lineBreak: false });
     doc
       .fontSize(6)
       .fillColor('#777777')
-      .text(`Empreinte : ${receipt.hash.slice(0, 32)}…`, 114, qrY + 30, {
-        width: 260,
+      .text(`Empreinte : ${receipt.hash.slice(0, 32)}…`, 108, qrY + 30, {
+        width: 266,
         lineBreak: false,
       });
+
+    const signY = 430;
+    doc
+      .fontSize(7)
+      .font('Helvetica-Bold')
+      .fillColor('#333333')
+      .text('Signature du locataire', 36, signY, {
+        width: 150,
+        align: 'center',
+        lineBreak: false,
+      });
+    doc.text('Cachet et signature du bailleur', 210, signY, {
+      width: 168,
+      align: 'center',
+      lineBreak: false,
+    });
+    doc
+      .moveTo(50, signY + 42)
+      .lineTo(170, signY + 42)
+      .strokeColor('#999999')
+      .lineWidth(0.5)
+      .stroke();
+    doc
+      .moveTo(225, signY + 42)
+      .lineTo(365, signY + 42)
+      .strokeColor('#999999')
+      .lineWidth(0.5)
+      .stroke();
+
+    // Cachet visuel "confirmé" (preuve de validation dans l'application).
+    const stampX = 294;
+    const stampY = signY + 10;
+    doc.save();
+    doc
+      .circle(stampX, stampY + 16, 28)
+      .lineWidth(1)
+      .strokeColor('#1a7a5a')
+      .stroke();
+    doc
+      .circle(stampX, stampY + 16, 24)
+      .lineWidth(0.5)
+      .strokeColor('#1a7a5a')
+      .stroke();
+    doc
+      .fontSize(6)
+      .font('Helvetica-Bold')
+      .fillColor('#1a7a5a')
+      .text('ESF-GL', stampX - 28, stampY + 4, {
+        width: 56,
+        align: 'center',
+        lineBreak: false,
+      });
+    doc
+      .fontSize(4.5)
+      .font('Helvetica-Bold')
+      .fillColor('#1a7a5a')
+      .text('PAIEMENT CONFIRMÉ', stampX - 28, stampY + 14, {
+        width: 56,
+        align: 'center',
+        lineBreak: false,
+      });
+    doc
+      .fontSize(4.2)
+      .font('Helvetica')
+      .fillColor('#1a7a5a')
+      .text(formatDate(receipt.issuedAt), stampX - 28, stampY + 24, {
+        width: 56,
+        align: 'center',
+        lineBreak: false,
+      });
+    doc.restore();
 
     doc
       .fontSize(7)
@@ -631,7 +697,7 @@ export class PaymentsService {
       .text(
         'Document généré par ESF-GL. Toute modification invalide son empreinte.',
         36,
-        520,
+        530,
         { width: 348, align: 'center', lineBreak: false },
       );
 
