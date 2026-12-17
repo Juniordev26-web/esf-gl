@@ -625,67 +625,56 @@ export class PaymentsService {
       .fontSize(7)
       .font('Helvetica-Bold')
       .fillColor('#333333')
-      .text('Signature du locataire', 36, signY, {
-        width: 150,
+      .text('Cachet et signature du bailleur', 210, signY, {
+        width: 168,
         align: 'center',
         lineBreak: false,
       });
-    doc.text('Cachet et signature du bailleur', 210, signY, {
-      width: 168,
-      align: 'center',
-      lineBreak: false,
-    });
     doc
-      .moveTo(50, signY + 42)
-      .lineTo(170, signY + 42)
-      .strokeColor('#999999')
-      .lineWidth(0.5)
-      .stroke();
-    doc
-      .moveTo(225, signY + 42)
-      .lineTo(365, signY + 42)
+      .moveTo(225, signY + 58)
+      .lineTo(365, signY + 58)
       .strokeColor('#999999')
       .lineWidth(0.5)
       .stroke();
 
-    // Cachet visuel "confirmé" (preuve de validation dans l'application).
+    // Cachet du bailleur.
     const stampX = 294;
-    const stampY = signY + 10;
+    const stampY = signY + 2;
     doc.save();
     doc
-      .circle(stampX, stampY + 16, 28)
+      .roundedRect(stampX - 74, stampY, 148, 52, 6)
       .lineWidth(1)
-      .strokeColor('#1a7a5a')
+      .strokeColor('#1a4f8a')
       .stroke();
     doc
-      .circle(stampX, stampY + 16, 24)
+      .roundedRect(stampX - 70, stampY + 4, 140, 44, 4)
       .lineWidth(0.5)
-      .strokeColor('#1a7a5a')
+      .strokeColor('#1a4f8a')
       .stroke();
     doc
-      .fontSize(6)
+      .fontSize(5.4)
       .font('Helvetica-Bold')
-      .fillColor('#1a7a5a')
-      .text('ESF-GL', stampX - 28, stampY + 4, {
-        width: 56,
+      .fillColor('#1a4f8a')
+      .text('ENTREPRISE SERE & FRERES', stampX - 68, stampY + 8, {
+        width: 136,
         align: 'center',
         lineBreak: false,
       });
     doc
-      .fontSize(4.5)
+      .fontSize(4.6)
       .font('Helvetica-Bold')
-      .fillColor('#1a7a5a')
-      .text('PAIEMENT CONFIRMÉ', stampX - 28, stampY + 14, {
-        width: 56,
+      .fillColor('#1a4f8a')
+      .text('*PRESTATIONS IMMOBILIERES.', stampX - 68, stampY + 16, {
+        width: 136,
         align: 'center',
         lineBreak: false,
       });
     doc
-      .fontSize(4.2)
-      .font('Helvetica')
-      .fillColor('#1a7a5a')
-      .text(formatDate(receipt.issuedAt), stampX - 28, stampY + 24, {
-        width: 56,
+      .fontSize(4.8)
+      .font('Helvetica-Bold')
+      .fillColor('#1a4f8a')
+      .text('le responsable:74860016/54295492', stampX - 68, stampY + 30, {
+        width: 136,
         align: 'center',
         lineBreak: false,
       });
