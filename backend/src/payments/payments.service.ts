@@ -344,14 +344,13 @@ export class PaymentsService {
         },
       });
 
-      const counterKey = `receipt-${fresh.periodYear}`;
       const counter = await tx.counter.upsert({
-        where: { key: counterKey },
-        create: { key: counterKey, value: 1 },
+        where: { key: 'receipt' },
+        create: { key: 'receipt', value: 1 },
         update: { value: { increment: 1 } },
       });
 
-      const number = `REC-${fresh.periodYear}-${String(counter.value).padStart(6, '0')}`;
+      const number = String(counter.value).padStart(3, '0');
       const issuedAt = new Date();
       const hash = createHash('sha256')
         .update(
@@ -544,7 +543,7 @@ export class PaymentsService {
     const landlord = property.landlord;
 
     const verifyUrl = `${this.config.get<string>('PUBLIC_BASE_URL') ?? 'http://localhost:3000'}/api/verify/${receipt.number}`;
-    const qrDataUrl = await toDataURL(verifyUrl, { margin: 1, width: 200 });
+    const qrDataUrl = await toDataURL(verifyUrl, { margin: 1, width: 180 });
     const qrBuffer = Buffer.from(qrDataUrl.split(',')[1], 'base64');
 
     const doc = new PDFDocument({ size: 'A5', margin: 36 });
@@ -555,8 +554,10 @@ export class PaymentsService {
       doc.on('error', reject);
     });
 
+    const period = `${MONTHS[payment.periodMonth - 1]} ${payment.periodYear}`;
+
     doc
-      .fontSize(20)
+      .fontSize(18)
       .font('Helvetica-Bold')
       .fillColor('#0f3d63')
       .text('ESF-GL', { align: 'center' });
@@ -565,107 +566,78 @@ export class PaymentsService {
       .font('Helvetica')
       .fillColor('#555555')
       .text('Gestion des loyers', { align: 'center' });
-    doc.moveDown(0.6);
+    doc.moveDown(0.8);
     doc
-      .fontSize(13)
+      .fontSize(14)
       .font('Helvetica-Bold')
       .fillColor('#111111')
-      .text('REÇU DE PAIEMENT DE LOYER', { align: 'center' });
-    doc
-      .fontSize(10)
-      .font('Helvetica')
-      .text(`N° ${receipt.number}`, { align: 'center' });
-    doc.moveDown(1);
+      .text('RE?U DE PAIEMENT DE LOYER', { align: 'center' });
+    doc.moveDown(1.2);
 
-    const rows: Array<[string, string]> = [
-      ['Date d’émission', formatDate(receipt.issuedAt)],
-      ['Bailleur', `${landlord.fullName} — ${landlord.phone}`],
-      ['Locataire', `${tenant.fullName} — ${tenant.phone}`],
-      ['Bien', `${property.name}, ${property.address}, ${property.city}`],
-      ['Logement', unit.label],
-      ['Période', `${MONTHS[payment.periodMonth - 1]} ${payment.periodYear}`],
-      ['Montant', `${formatAmount(payment.amount)} FCFA`],
-      ['Moyen de paiement', METHOD_LABELS[payment.method as PaymentMethod]],
-      ['Référence', payment.transactionRef ?? '—'],
+    const lines: Array<[string, string]> = [
+      ['Re?u de Mr', tenant.fullName],
+      ['La somme', `${formatAmount(payment.amount)} FCFA`],
+      ['But', `Pour le loyer de ${period} (${property.name} - ${unit.label})`],
+      ['Date', formatDate(receipt.issuedAt)],
     ];
 
     let y = 150;
-    for (const [label, value] of rows) {
-      doc.fontSize(9).font('Helvetica-Bold').fillColor('#333333');
-      doc.text(label, 36, y, { width: 110 });
+    for (const [label, value] of lines) {
+      doc.fontSize(10).font('Helvetica-Bold').fillColor('#333333');
+      doc.text(`${label} :`, 40, y, { width: 90, lineBreak: false });
       doc.font('Helvetica').fillColor('#111111');
-      doc.text(value, 150, y, { width: 234 });
-      y += 20;
+      doc.text(value, 132, y, { width: 242 });
+      y += 28;
     }
 
-    // A5 = 595pt de haut, marge bas 36 => limite 559. On place le bloc QR
-    // assez haut et on désactive les sauts de page automatiques.
-    const qrY = Math.max(y + 10, 332);
-    doc.image(qrBuffer, 36, qrY, { width: 64 });
+    // Bas du re?u : num?ro + signature du bailleur.
+    const bottomY = 320;
     doc
-      .fontSize(7)
+      .fontSize(10)
       .font('Helvetica-Bold')
       .fillColor('#333333')
-      .text('Vérification du reçu', 108, qrY + 2, { lineBreak: false });
-    doc
-      .fontSize(6.5)
-      .font('Helvetica')
-      .fillColor('#444444')
-      .text(verifyUrl, 108, qrY + 14, { width: 266, lineBreak: false });
-    doc
-      .fontSize(6)
-      .fillColor('#777777')
-      .text(`Empreinte : ${receipt.hash.slice(0, 32)}…`, 108, qrY + 30, {
-        width: 266,
+      .text(`N? re?u : ${receipt.number}`, 40, bottomY, {
+        width: 150,
         lineBreak: false,
       });
-
-    const signY = 430;
     doc
-      .fontSize(7)
+      .fontSize(9)
       .font('Helvetica-Bold')
       .fillColor('#333333')
-      .text('Cachet et signature du bailleur', 210, signY, {
-        width: 168,
+      .text('Signature du bailleur', 240, bottomY - 2, {
+        width: 140,
         align: 'center',
         lineBreak: false,
       });
     doc
-      .moveTo(225, signY + 58)
-      .lineTo(365, signY + 58)
+      .moveTo(240, bottomY + 34)
+      .lineTo(380, bottomY + 34)
       .strokeColor('#999999')
       .lineWidth(0.5)
       .stroke();
 
-    // Cachet du bailleur.
+    // Tampon rond du bailleur, un peu en bas du re?u.
     const stampX = 294;
-    const stampY = signY + 2;
+    const stampY = 400;
+    const radius = 52;
     doc.save();
+    doc.circle(stampX, stampY, radius).lineWidth(1.2).strokeColor('#1a4f8a').stroke();
+    doc.circle(stampX, stampY, radius - 4).lineWidth(0.6).strokeColor('#1a4f8a').stroke();
     doc
-      .roundedRect(stampX - 74, stampY, 148, 52, 6)
-      .lineWidth(1)
-      .strokeColor('#1a4f8a')
-      .stroke();
-    doc
-      .roundedRect(stampX - 70, stampY + 4, 140, 44, 4)
-      .lineWidth(0.5)
-      .strokeColor('#1a4f8a')
-      .stroke();
-    doc
-      .fontSize(5.4)
+      .fontSize(6)
       .font('Helvetica-Bold')
       .fillColor('#1a4f8a')
-      .text('ENTREPRISE SERE & FRERES', stampX - 68, stampY + 8, {
-        width: 136,
+      .text('ENTREPRISE SERE & FRERES', stampX - radius + 6, stampY - 18, {
+        width: (radius - 6) * 2,
         align: 'center',
         lineBreak: false,
       });
     doc
-      .fontSize(4.6)
+      .fontSize(5)
       .font('Helvetica-Bold')
       .fillColor('#1a4f8a')
-      .text('*PRESTATIONS IMMOBILIERES.', stampX - 68, stampY + 16, {
-        width: 136,
+      .text('*PRESTATIONS IMMOBILIERES.', stampX - radius + 6, stampY - 6, {
+        width: (radius - 6) * 2,
         align: 'center',
         lineBreak: false,
       });
@@ -673,20 +645,41 @@ export class PaymentsService {
       .fontSize(4.8)
       .font('Helvetica-Bold')
       .fillColor('#1a4f8a')
-      .text('le responsable:74860016/54295492', stampX - 68, stampY + 30, {
-        width: 136,
+      .text('le responsable:74860016/54295492', stampX - radius + 4, stampY + 10, {
+        width: (radius - 4) * 2,
         align: 'center',
         lineBreak: false,
       });
     doc.restore();
 
+    // QR de v?rification (preuve num?rique) en bas.
+    const qrY = 480;
+    doc.image(qrBuffer, 40, qrY, { width: 54 });
+    doc
+      .fontSize(6.5)
+      .font('Helvetica-Bold')
+      .fillColor('#333333')
+      .text('V?rification du re?u', 102, qrY + 2, { lineBreak: false });
+    doc
+      .fontSize(6)
+      .font('Helvetica')
+      .fillColor('#444444')
+      .text(verifyUrl, 102, qrY + 13, { width: 270, lineBreak: false });
+    doc
+      .fontSize(5.5)
+      .fillColor('#777777')
+      .text(`Empreinte : ${receipt.hash.slice(0, 32)}?`, 102, qrY + 28, {
+        width: 270,
+        lineBreak: false,
+      });
+
     doc
       .fontSize(7)
       .fillColor('#777777')
       .text(
-        'Document généré par ESF-GL. Toute modification invalide son empreinte.',
+        'Document g?n?r? par ESF-GL. Toute modification invalide son empreinte.',
         36,
-        530,
+        545,
         { width: 348, align: 'center', lineBreak: false },
       );
 
